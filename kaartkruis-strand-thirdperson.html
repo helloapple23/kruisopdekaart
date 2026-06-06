@@ -1,0 +1,2753 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kruis op de Kaart - strandeditie</title>
+  <style>
+    :root {
+      --paper: #f4ecd5;
+      --ink: #2e2a24;
+      --panel: rgba(246, 239, 221, 0.94);
+      --panel-strong: rgba(246, 239, 221, 0.985);
+      --accent: #d64b3c;
+      --good: #247a4c;
+      --blue: #2c6b9e;
+      --muted: #766b5d;
+      --shadow: 0 16px 42px rgba(0,0,0,.22);
+      --radius: 18px;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #cbeaf3;
+    }
+
+    * { box-sizing: border-box; }
+
+    #game {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(#bfe7f2, #e9d7a4 62%, #b8c783);
+    }
+
+    #threeMount {
+      position: absolute;
+      inset: 0;
+    }
+
+    canvas.threeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+    }
+
+    #topHud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 386px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      pointer-events: auto;
+      border: 1px solid rgba(46,42,36,.18);
+      border-radius: 999px;
+      padding: 9px 12px;
+      background: rgba(246, 239, 221, .88);
+      box-shadow: 0 8px 24px rgba(0,0,0,.12);
+      font-size: 13px;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    .pill span {
+      font-variant-numeric: tabular-nums;
+    }
+
+    #crosshair {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      margin-left: -9px;
+      margin-top: -9px;
+      pointer-events: none;
+      opacity: .75;
+    }
+    #crosshair:before, #crosshair:after {
+      content: "";
+      position: absolute;
+      background: rgba(46,42,36,.65);
+      border-radius: 4px;
+    }
+    #crosshair:before { left: 8px; top: 0; width: 2px; height: 18px; }
+    #crosshair:after { left: 0; top: 8px; width: 18px; height: 2px; }
+
+    #sidePanel {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 356px;
+      max-width: calc(100vw - 28px);
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid rgba(46,42,36,.18);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    #mapFrame {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(46,42,36,.22);
+      background: var(--paper);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.45);
+    }
+
+    #mapCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      background: var(--paper);
+    }
+
+    #mapCaption {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .03em;
+      color: rgba(46,42,36,.72);
+      text-transform: uppercase;
+    }
+
+    #levelTitle {
+      font-size: 18px;
+      line-height: 1.2;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      margin: 1px 0 0;
+    }
+
+    #levelStory {
+      margin: 0;
+      line-height: 1.36;
+      color: #4e463c;
+      font-size: 13px;
+    }
+
+    #missionBox {
+      border: 1px solid rgba(46,42,36,.14);
+      background: rgba(255,255,255,.36);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    #missionBox strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    #missionBox p {
+      margin: 0;
+      color: #4e463c;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .controlGrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 14px;
+      padding: 11px 12px;
+      min-height: 42px;
+      background: #2e2a24;
+      color: #fffaf0;
+      font-weight: 850;
+      cursor: pointer;
+      box-shadow: 0 9px 22px rgba(0,0,0,.16);
+      transition: transform .08s ease, box-shadow .08s ease, opacity .08s ease;
+    }
+    button:hover { transform: translateY(-1px); box-shadow: 0 12px 24px rgba(0,0,0,.20); }
+    button:active { transform: translateY(1px); box-shadow: 0 6px 14px rgba(0,0,0,.16); }
+    button.secondary { background: #766b5d; }
+    button.ghost { background: rgba(46,42,36,.10); color: var(--ink); box-shadow: none; border: 1px solid rgba(46,42,36,.16); }
+    button.accent { background: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .smallText {
+      color: #62594d;
+      font-size: 12px;
+      line-height: 1.35;
+      margin: 0;
+    }
+
+    #lockHint {
+      position: absolute;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%);
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(46,42,36,.78);
+      color: #fffaf0;
+      font-weight: 800;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .16s ease;
+      font-size: 13px;
+    }
+    #lockHint.visible { opacity: 1; }
+
+    .modalBackdrop {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(31, 42, 42, .48);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+      padding: 20px;
+    }
+    .modalBackdrop.visible { display: flex; }
+
+    .modal {
+      width: min(720px, calc(100vw - 40px));
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+      border-radius: 24px;
+      border: 1px solid rgba(46,42,36,.20);
+      background: var(--panel-strong);
+      box-shadow: 0 24px 80px rgba(0,0,0,.30);
+      padding: 22px;
+    }
+
+    .modal h1, .modal h2 {
+      margin: 0 0 10px;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+    .modal h1 { font-size: clamp(34px, 5vw, 58px); }
+    .modal h2 { font-size: clamp(28px, 4vw, 44px); }
+    .modal p { color: #4e463c; line-height: 1.48; }
+    .modal .columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .card {
+      border: 1px solid rgba(46,42,36,.14);
+      background: rgba(255,255,255,.36);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 14px; }
+    .card p { margin: 0; font-size: 13px; }
+
+    #resultStats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 12px;
+    }
+    .stat {
+      border-radius: 16px;
+      background: rgba(255,255,255,.46);
+      border: 1px solid rgba(46,42,36,.14);
+      padding: 12px;
+    }
+    .stat b {
+      display: block;
+      font-size: 24px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+    .stat span {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    #miniResultMap {
+      display: block;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 16px;
+      border: 2px solid rgba(46,42,36,.18);
+      background: var(--paper);
+      margin: 12px 0;
+    }
+
+    #threeMissing {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      background: #f4ecd5;
+      z-index: 50;
+    }
+    #threeMissing .modal { max-width: 560px; }
+
+    .keyline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(46,42,36,.22);
+      background: rgba(255,255,255,.56);
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: inset 0 -1px 0 rgba(46,42,36,.08);
+    }
+
+    @media (max-width: 920px) {
+      #sidePanel {
+        width: 330px;
+      }
+      #topHud { right: 360px; }
+      .modal .columns { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      #sidePanel {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        top: auto;
+        width: auto;
+        max-height: 52vh;
+      }
+      #mapFrame { max-width: 210px; align-self: center; }
+      #topHud { right: 14px; }
+      #levelStory, #missionBox { display: none; }
+      .controlGrid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="threeMount"></div>
+    <div id="crosshair"></div>
+
+    <div id="topHud">
+      <div class="pill">Level <span id="hudLevel">1</span>/10</div>
+      <div class="pill">Totaal <span id="hudScore">0</span> punten</div>
+      <div class="pill">Tijd <span id="hudTimer">00:00</span></div>
+      <div class="pill">Richting <span id="hudHeading">N</span></div>
+      <div class="pill">Beste totaal <span id="hudBest">0</span></div>
+    </div>
+
+    <aside id="sidePanel" aria-label="Kaart en bediening">
+      <div id="mapFrame">
+        <canvas id="mapCanvas" width="720" height="720"></canvas>
+        <div id="mapCaption"><span>kaart zonder GPS</span><span id="mapScaleText">1 vak = 20 m</span></div>
+      </div>
+
+      <div>
+        <h2 id="levelTitle">Level</h2>
+        <p id="levelStory">Vind het kruis op basis van kaartlezen.</p>
+      </div>
+
+      <div id="missionBox">
+        <strong>Missie</strong>
+        <p>Loop in de 3D-wereld naar de plek van het rode kruis op de kaart. Je ziet je eigen positie niet. Druk pas op de gokknop als je denkt dat je erop staat.</p>
+      </div>
+
+      <p class="smallText" id="controlText">Klik in de wereld om rond te kijken. WASD = lopen, Shift = rennen, Spatie = springen, muis = camera draaien. Gebruik de kaart, compass-richting, strandopgangen, duinen, bosranden en herkenningspunten.</p>
+
+      <div class="controlGrid">
+        <button id="guessBtn" class="accent">Ik sta op het kruis</button>
+        <button id="resetBtn" class="secondary">Terug naar start</button>
+        <button id="mapOnlyBtn" class="ghost">Kaart vergroten</button>
+        <button id="nextBtn" class="ghost" disabled>Volgend level</button>
+      </div>
+    </aside>
+
+    <div id="lockHint">Klik in de wereld om de muis vast te zetten</div>
+
+    <div id="startModal" class="modalBackdrop visible">
+      <div class="modal">
+        <h1>Kruis op de Kaart</h1>
+        <p>Een kaartleesspel voor volwassenen: je krijgt een gedetailleerde 2D-kaart met een rood kruis. Daarna loop je met je strandmascotte door een gestileerde 3D-kustwereld en moet je exact gaan staan waar dat kruis ligt.</p>
+        <div class="columns">
+          <div class="card">
+            <h3>Wat je traint</h3>
+            <p>Orienteren, landmarks herkennen, afstanden inschatten en 2D-informatie vertalen naar een echte positie tussen strand, duinen en bos.</p>
+          </div>
+          <div class="card">
+            <h3>Wat het leuk maakt</h3>
+            <p>10 korte levels, third-person lopen, springen, score per meter afwijking en steeds complexere kustkaarten.</p>
+          </div>
+        </div>
+        <div class="keyline" aria-hidden="true">
+          <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="key">Shift</span><span class="key">Spatie</span><span class="key">Muis</span><span class="key">G</span>
+        </div>
+        <p class="smallText">Prototype: eigen speelse kuststijl met een geel sponsachtig personage, zonder externe afbeeldingen of assets. Voor publicatie kun je dit bestand als index.html op Vercel of GitHub Pages zetten.</p>
+        <button id="startBtn" class="accent">Start level 1</button>
+      </div>
+    </div>
+
+    <div id="resultModal" class="modalBackdrop">
+      <div class="modal">
+        <h2 id="resultTitle">Resultaat</h2>
+        <div id="resultStats">
+          <div class="stat"><b id="resultDistance">0 m</b><span>afstand</span></div>
+          <div class="stat"><b id="resultScore">0</b><span>punten</span></div>
+          <div class="stat"><b id="resultStars">-</b><span>rating</span></div>
+        </div>
+        <canvas id="miniResultMap" width="720" height="720"></canvas>
+        <p id="resultFeedback">Feedback</p>
+        <div class="controlGrid">
+          <button id="resultNextBtn" class="accent">Volgend level</button>
+          <button id="resultReplayBtn" class="secondary">Level opnieuw</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mapModal" class="modalBackdrop">
+      <div class="modal">
+        <h2>Kaart</h2>
+        <canvas id="bigMapCanvas" width="900" height="900" style="width:100%;max-width:640px;display:block;border-radius:18px;border:2px solid rgba(46,42,36,.18);background:var(--paper);"></canvas>
+        <p class="smallText">Sluit de kaart en loop verder. Je eigen positie blijft verborgen totdat je hebt gegokt.</p>
+        <button id="closeMapBtn" class="secondary">Sluiten</button>
+      </div>
+    </div>
+
+    <div id="finishModal" class="modalBackdrop">
+      <div class="modal">
+        <h2>Serie voltooid</h2>
+        <div id="resultStats">
+          <div class="stat"><b id="finishScore">0</b><span>totaal</span></div>
+          <div class="stat"><b id="finishAverage">0</b><span>gemiddeld</span></div>
+          <div class="stat"><b id="finishBest">0</b><span>beste totaal</span></div>
+        </div>
+        <p id="finishText">Goed gespeeld.</p>
+        <button id="restartGameBtn" class="accent">Opnieuw spelen</button>
+      </div>
+    </div>
+
+    <div id="threeMissing">
+      <div class="modal">
+        <h2>3D-engine niet geladen</h2>
+        <p>Dit prototype gebruikt Three.js via een CDN. Open het bestand met internetverbinding of plaats het op Vercel/GitHub Pages.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+  (() => {
+    'use strict';
+
+    const TAU = Math.PI * 2;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const meters = (v) => Math.round(v).toLocaleString('nl-NL');
+
+    const COLORS = {
+      ground: 0xe6d39e,
+      ground2: 0xd8c47f,
+      path: 0xd8b875,
+      road: 0xb8a271,
+      rail: 0x3f3a34,
+      water: 0x62b9d2,
+      building: 0xe2b36c,
+      roof: 0xc86c4f,
+      forest: 0x4f8e5b,
+      trunk: 0x7a583d,
+      fence: 0x8a704d,
+      stone: 0xaaa39a,
+      target: 0xd64b3c,
+      guess: 0x2c6b9e,
+      dune: 0xd4bf78,
+      grass: 0x8cae5e,
+      shell: 0xf7e8c9,
+      yellow: 0xf6cf42
+    };
+
+    const levels = [
+      {
+        name: '1. Strandopgang Noordduin',
+        intro: 'Een vriendelijk kustlevel. Gebruik de zee, de boardwalk, de duinpan en de rij strandhuisjes om de plek van het kruis te bepalen.',
+        size: 240,
+        spawn: { x: -92, z: 78, yaw: -0.75 },
+        target: { x: 38, z: -18 },
+        roads: [
+          { type: 'path', width: 8, points: [[-102,82],[-64,44],[-18,20],[20,-2],[64,-24],[104,-38]] },
+          { type: 'path', width: 5, points: [[-52,76],[-22,46],[6,18],[38,-18],[64,-24]] },
+          { type: 'road', width: 7, points: [[-84,-54],[-32,-54],[28,-58],[82,-62]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -110, w: 242, d: 28, label: 'zee', block: true },
+          { type: 'ellipse', x: -42, z: -30, rx: 18, rz: 12, label: 'duinplas', block: true }
+        ],
+        buildings: [
+          { x: 76, z: -48, w: 30, d: 18, h: 8, label: 'strandpaviljoen', kind: 'pavilion' },
+          { x: -72, z: -62, w: 12, d: 10, h: 6, label: 'huisje', kind: 'hut', color: 0xf0c566 },
+          { x: -48, z: -64, w: 12, d: 10, h: 6, label: 'huisje', kind: 'hut', color: 0x76a9c7 },
+          { x: -24, z: -66, w: 12, d: 10, h: 6, label: 'huisje', kind: 'hut', color: 0xe68a74 }
+        ],
+        forests: [
+          { x: -76, z: 52, w: 62, d: 70, count: 48 },
+          { x: 78, z: 62, w: 48, d: 52, count: 30 }
+        ],
+        hills: [
+          { x: -12, z: -62, rx: 42, rz: 16, h: 8, label: 'zeereep' },
+          { x: 48, z: -36, rx: 36, rz: 18, h: 7, label: 'duinrug' },
+          { x: -58, z: 10, rx: 28, rz: 20, h: 5, label: 'duinpan' }
+        ],
+        landmarks: [
+          { type: 'boardwalk', x: 8, z: -14, rot: -0.45, label: 'boardwalk' },
+          { type: 'lifeguard', x: 102, z: -54, label: 'reddingspost' },
+          { type: 'umbrella', x: 34, z: -76, label: 'parasols' },
+          { type: 'signpost', x: -58, z: 42, label: 'strandpaal' }
+        ],
+        fences: [
+          { points: [[-116,-116],[116,-116],[116,116],[-116,116],[-116,-116]] }
+        ]
+      },
+      {
+        name: '2. Vuurtorenbos',
+        intro: 'De zee ligt westelijk. De vuurtoren, het dennenbos en het schelpenpad vormen drie duidelijke ankers op de kaart.',
+        size: 260,
+        spawn: { x: 96, z: 94, yaw: -0.95 },
+        target: { x: -28, z: 28 },
+        roads: [
+          { type: 'path', width: 8, points: [[96,94],[56,68],[20,48],[-28,28],[-62,-4],[-82,-42]] },
+          { type: 'path', width: 5, points: [[-28,28],[-14,-20],[12,-62],[54,-92]] },
+          { type: 'road', width: 10, points: [[-106,96],[-46,72],[18,72],[90,96]] }
+        ],
+        water: [
+          { type: 'rect', x: -116, z: 0, w: 30, d: 260, label: 'zee', block: true }
+        ],
+        buildings: [
+          { x: 82, z: 76, w: 28, d: 20, h: 8, label: 'bezoekerscentrum', kind: 'pavilion' },
+          { x: 42, z: -94, w: 22, d: 16, h: 7, label: 'schuur', kind: 'hut', color: 0xd6a35c }
+        ],
+        forests: [
+          { x: 20, z: 18, w: 88, d: 72, count: 74 },
+          { x: 78, z: -42, w: 52, d: 62, count: 38 }
+        ],
+        hills: [
+          { x: -68, z: -28, rx: 34, rz: 30, h: 10, label: 'vuurtorenduin' },
+          { x: -60, z: 66, rx: 38, rz: 22, h: 7, label: 'duinwal' },
+          { x: 44, z: -66, rx: 30, rz: 22, h: 6, label: 'zandkop' }
+        ],
+        landmarks: [
+          { type: 'lighthouse', x: -72, z: -42, label: 'vuurtoren' },
+          { type: 'lookout', x: 8, z: 52, label: 'uitkijkdek' },
+          { type: 'bench', x: -28, z: 28, label: 'bankje' },
+          { type: 'signpost', x: 52, z: 68, label: 'routepaal' }
+        ],
+        fences: [
+          { points: [[-126,-126],[126,-126],[126,126],[-126,126],[-126,-126]] }
+        ]
+      },
+      {
+        name: '3. Duinmeer met vlonder',
+        intro: 'Hier draait het om relatieve positie: zee noordelijk, een duinmeer centraal en een houten vlonder aan de zuidzijde.',
+        size: 260,
+        spawn: { x: -102, z: 92, yaw: -0.7 },
+        target: { x: 50, z: 26 },
+        roads: [
+          { type: 'path', width: 7, points: [[-102,92],[-64,66],[-28,38],[8,18],[50,26],[94,54]] },
+          { type: 'path', width: 5, points: [[-28,38],[-12,-8],[6,-48],[36,-84],[86,-98]] },
+          { type: 'path', width: 5, points: [[-74,-44],[-28,-28],[6,-48],[56,-38],[94,-6]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -118, w: 260, d: 24, label: 'zee', block: true },
+          { type: 'ellipse', x: 10, z: -10, rx: 34, rz: 24, label: 'duinmeer', block: true }
+        ],
+        buildings: [
+          { x: -86, z: 74, w: 24, d: 18, h: 7, label: 'boswachter', kind: 'hut', color: 0xd8a45f },
+          { x: 92, z: 50, w: 20, d: 16, h: 6, label: 'pomphuis', kind: 'hut', color: 0x79a883 }
+        ],
+        forests: [
+          { x: -66, z: -42, w: 76, d: 62, count: 62 },
+          { x: 80, z: 78, w: 58, d: 44, count: 36 }
+        ],
+        hills: [
+          { x: -4, z: -70, rx: 58, rz: 20, h: 9, label: 'zeeduin' },
+          { x: 62, z: 0, rx: 36, rz: 28, h: 7, label: 'oostduin' },
+          { x: -74, z: 28, rx: 34, rz: 22, h: 6, label: 'bosduin' }
+        ],
+        landmarks: [
+          { type: 'pier', x: 46, z: -8, label: 'vlonder' },
+          { type: 'boardwalk', x: 50, z: 26, rot: 0.2, label: 'houten pad' },
+          { type: 'campfire', x: -34, z: 50, label: 'picknickplek' },
+          { type: 'umbrella', x: 72, z: -84, label: 'strandplek' }
+        ],
+        fences: [
+          { points: [[-126,-126],[126,-126],[126,126],[-126,126],[-126,-126]] }
+        ]
+      },
+      {
+        name: '4. Surfclub en strandhuisjes',
+        intro: 'Een drukkere kaart met strandhuisjes, surfclub, parkeerplaats en meerdere paden. Let op welke rij huisjes je gebruikt.',
+        size: 250,
+        spawn: { x: -104, z: 82, yaw: -0.92 },
+        target: { x: 64, z: -12 },
+        roads: [
+          { type: 'road', width: 12, points: [[-108,72],[-54,54],[8,42],[68,42],[108,58]] },
+          { type: 'path', width: 6, points: [[-54,54],[-26,20],[18,-6],[64,-12],[100,-24]] },
+          { type: 'path', width: 5, points: [[8,42],[6,-16],[0,-62]] },
+          { type: 'road', width: 8, points: [[-82,-62],[-30,-64],[26,-66],[78,-68]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -112, w: 250, d: 26, label: 'branding', block: true }
+        ],
+        buildings: [
+          { x: 96, z: -46, w: 34, d: 20, h: 8, label: 'surfclub', kind: 'pavilion', color: 0xe8b85b },
+          { x: -76, z: -74, w: 11, d: 9, h: 6, label: 'huisje', kind: 'hut', color: 0xedc95e },
+          { x: -52, z: -74, w: 11, d: 9, h: 6, label: 'huisje', kind: 'hut', color: 0x7bb6cf },
+          { x: -28, z: -74, w: 11, d: 9, h: 6, label: 'huisje', kind: 'hut', color: 0xe98679 },
+          { x: -4, z: -74, w: 11, d: 9, h: 6, label: 'huisje', kind: 'hut', color: 0x96bd6e },
+          { x: 20, z: -74, w: 11, d: 9, h: 6, label: 'huisje', kind: 'hut', color: 0xf0d183 }
+        ],
+        forests: [
+          { x: -90, z: 14, w: 46, d: 54, count: 36 },
+          { x: 34, z: 88, w: 72, d: 36, count: 30 }
+        ],
+        hills: [
+          { x: -36, z: -42, rx: 42, rz: 17, h: 7, label: 'huisjesduin' },
+          { x: 52, z: -28, rx: 38, rz: 18, h: 7, label: 'surfduin' },
+          { x: -84, z: 38, rx: 30, rz: 22, h: 5, label: 'boswal' }
+        ],
+        landmarks: [
+          { type: 'surf', x: 64, z: -12, label: 'surfplanken' },
+          { type: 'parking', x: -24, z: 56, label: 'P strand' },
+          { type: 'lifeguard', x: 92, z: -78, label: 'post' },
+          { type: 'signpost', x: -42, z: 20, label: 'knooppunt' }
+        ],
+        fences: [
+          { points: [[-120,-120],[120,-120],[120,120],[-120,120],[-120,-120]] }
+        ]
+      },
+      {
+        name: '5. Bosrand naar de vloedlijn',
+        intro: 'Een level met weinig gebouwen maar veel natuurlijke lijnen. Gebruik bosrand, duinruggen en het slingerende pad.',
+        size: 270,
+        spawn: { x: -112, z: 104, yaw: -0.65 },
+        target: { x: 22, z: -66 },
+        roads: [
+          { type: 'path', width: 8, points: [[-112,104],[-76,64],[-44,24],[-16,-16],[22,-66],[68,-98],[116,-112]] },
+          { type: 'path', width: 5, points: [[-110,-22],[-62,-8],[-16,-16],[36,0],[94,36]] },
+          { type: 'path', width: 5, points: [[-26,104],[-22,54],[-16,-16],[-8,-76]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -126, w: 270, d: 24, label: 'zee', block: true },
+          { type: 'river', width: 10, points: [[-122,18],[-72,10],[-24,4],[22,-14],[70,-22],[124,-18]], label: 'duinbeek', block: true }
+        ],
+        buildings: [
+          { x: -96, z: 88, w: 24, d: 16, h: 7, label: 'boswachter', kind: 'hut', color: 0xd1a66b },
+          { x: 92, z: 42, w: 26, d: 18, h: 7, label: 'theehuis', kind: 'pavilion', color: 0xe0b972 }
+        ],
+        forests: [
+          { x: -78, z: 30, w: 84, d: 86, count: 88 },
+          { x: 86, z: 46, w: 74, d: 82, count: 74 }
+        ],
+        hills: [
+          { x: -14, z: -58, rx: 62, rz: 22, h: 11, label: 'hoog duin' },
+          { x: 70, z: -82, rx: 38, rz: 20, h: 8, label: 'vloedduin' },
+          { x: -86, z: -66, rx: 34, rz: 22, h: 6, label: 'westkop' }
+        ],
+        landmarks: [
+          { type: 'lookout', x: -18, z: -52, label: 'uitzicht' },
+          { type: 'bench', x: 22, z: -66, label: 'duinbank' },
+          { type: 'bridge', x: -20, z: 4, rot: 1.45, label: 'beekbrug' },
+          { type: 'umbrella', x: 72, z: -104, label: 'strand' }
+        ],
+        fences: [
+          { points: [[-130,-130],[130,-130],[130,130],[-130,130],[-130,-130]] }
+        ]
+      },
+      {
+        name: '6. Camping achter de duinen',
+        intro: 'Tentveld, sanitairgebouw, parkeerplaats en strandopgang. De uitdaging zit in herhalende objecten juist tellen.',
+        size: 250,
+        spawn: { x: -98, z: 92, yaw: -0.7 },
+        target: { x: 30, z: 50 },
+        roads: [
+          { type: 'road', width: 11, points: [[-104,80],[-52,70],[8,68],[70,72],[108,88]] },
+          { type: 'path', width: 6, points: [[-52,70],[-24,44],[30,50],[70,72]] },
+          { type: 'path', width: 5, points: [[8,68],[8,22],[12,-30],[12,-88]] },
+          { type: 'path', width: 5, points: [[-90,12],[-40,12],[8,22],[58,20],[104,8]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -114, w: 250, d: 24, label: 'zee', block: true },
+          { type: 'ellipse', x: -70, z: -38, rx: 18, rz: 12, label: 'poel', block: true }
+        ],
+        buildings: [
+          { x: 76, z: 88, w: 34, d: 20, h: 8, label: 'receptie', kind: 'pavilion' },
+          { x: -28, z: 18, w: 28, d: 18, h: 7, label: 'sanitair', kind: 'hut', color: 0xb9d0a0 }
+        ],
+        forests: [
+          { x: -88, z: 38, w: 48, d: 58, count: 34 },
+          { x: 92, z: 26, w: 46, d: 56, count: 30 }
+        ],
+        hills: [
+          { x: -18, z: -72, rx: 58, rz: 18, h: 9, label: 'duinwal' },
+          { x: 62, z: -56, rx: 34, rz: 22, h: 6, label: 'zandheuvel' }
+        ],
+        landmarks: [
+          { type: 'camp', x: -54, z: 46, label: 'tent A' },
+          { type: 'camp', x: 30, z: 50, label: 'tentveld' },
+          { type: 'camp', x: 64, z: 22, label: 'tent B' },
+          { type: 'parking', x: -72, z: 82, label: 'P camping' },
+          { type: 'boardwalk', x: 12, z: -38, rot: 0.05, label: 'strandopgang' }
+        ],
+        fences: [
+          { points: [[-120,-120],[120,-120],[120,120],[-120,120],[-120,-120]] }
+        ]
+      },
+      {
+        name: '7. Bunkerpad in de zeereep',
+        intro: 'Oude bunkers, duintoppen en een smal schelpenpad. Let op: muren blokkeren, maar elk doel ligt bereikbaar via het pad.',
+        size: 260,
+        spawn: { x: -104, z: 94, yaw: -0.82 },
+        target: { x: 42, z: -34 },
+        roads: [
+          { type: 'path', width: 7, points: [[-104,94],[-70,62],[-42,24],[-10,-6],[42,-34],[82,-62],[116,-84]] },
+          { type: 'path', width: 5, points: [[-88,-40],[-42,-18],[-10,-6],[22,24],[70,42]] },
+          { type: 'path', width: 5, points: [[-28,100],[-22,52],[-10,-6],[2,-66]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -120, w: 260, d: 24, label: 'zee', block: true }
+        ],
+        buildings: [
+          { x: -54, z: -26, w: 26, d: 18, h: 6, label: 'bunker 1', kind: 'bunker', color: 0x9d988e },
+          { x: 38, z: -58, w: 28, d: 18, h: 6, label: 'bunker 2', kind: 'bunker', color: 0x9d988e },
+          { x: 72, z: 38, w: 24, d: 16, h: 6, label: 'beheer', kind: 'hut', color: 0xcdaf72 }
+        ],
+        forests: [
+          { x: -86, z: 40, w: 58, d: 62, count: 46 },
+          { x: 86, z: 76, w: 54, d: 42, count: 28 }
+        ],
+        hills: [
+          { x: -22, z: -54, rx: 58, rz: 24, h: 12, label: 'bunkerduin' },
+          { x: 54, z: -24, rx: 44, rz: 24, h: 9, label: 'oostduin' },
+          { x: -70, z: 66, rx: 32, rz: 20, h: 6, label: 'boskop' }
+        ],
+        landmarks: [
+          { type: 'bunker', x: 42, z: -34, label: 'betonplaat' },
+          { type: 'lookout', x: -8, z: -72, label: 'top' },
+          { type: 'signpost', x: -42, z: 24, label: 'paaltje 7' },
+          { type: 'bench', x: 70, z: 42, label: 'rustpunt' }
+        ],
+        walls: [
+          { x: -54, z: -26, w: 30, d: 4, h: 4 },
+          { x: 38, z: -58, w: 32, d: 4, h: 4 }
+        ],
+        fences: [
+          { points: [[-126,-126],[126,-126],[126,126],[-126,126],[-126,-126]] }
+        ]
+      },
+      {
+        name: '8. Kustdorp achter het strand',
+        intro: 'Een compact dorp met een strandplein, kerkpad en duinroute. Denk in blokken en gebruik de zee als vaste noordlijn.',
+        size: 250,
+        spawn: { x: -102, z: 92, yaw: -0.7 },
+        target: { x: 18, z: 8 },
+        roads: [
+          { type: 'road', width: 13, points: [[-110,78],[-64,72],[-18,70],[40,76],[104,86]] },
+          { type: 'road', width: 12, points: [[-70,-42],[-70,100]] },
+          { type: 'road', width: 12, points: [[48,-44],[48,100]] },
+          { type: 'path', width: 5, points: [[-70,20],[-22,18],[18,8],[48,20]] },
+          { type: 'path', width: 5, points: [[18,8],[18,-36],[18,-86]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -114, w: 250, d: 24, label: 'zee', block: true },
+          { type: 'ellipse', x: -24, z: -18, rx: 12, rz: 8, label: 'dorpsvijver', block: true }
+        ],
+        buildings: [
+          { x: -96, z: 34, w: 28, d: 26, h: 11, label: 'bakker', kind: 'house' },
+          { x: -34, z: 42, w: 28, d: 24, h: 10, label: 'cafe', kind: 'house', color: 0xdfaa62 },
+          { x: 82, z: 44, w: 30, d: 26, h: 11, label: 'winkel', kind: 'house', color: 0xd1966c },
+          { x: -94, z: -14, w: 28, d: 24, h: 10, label: 'atelier', kind: 'house', color: 0xcfa978 },
+          { x: 78, z: -18, w: 28, d: 24, h: 10, label: 'visserij', kind: 'house', color: 0x9dc0c6 }
+        ],
+        forests: [
+          { x: 92, z: 92, w: 36, d: 26, count: 14 },
+          { x: -24, z: 94, w: 42, d: 22, count: 12 }
+        ],
+        hills: [
+          { x: 0, z: -66, rx: 60, rz: 18, h: 8, label: 'dorpsduin' },
+          { x: -92, z: -66, rx: 26, rz: 18, h: 5, label: 'westduin' }
+        ],
+        landmarks: [
+          { type: 'church', x: 18, z: 48, label: 'kerkje' },
+          { type: 'market', x: 18, z: 8, label: 'strandplein' },
+          { type: 'signpost', x: -70, z: 20, label: 'dorpspaal' },
+          { type: 'boardwalk', x: 18, z: -50, rot: 0, label: 'naar zee' }
+        ],
+        fences: [
+          { points: [[-120,-120],[120,-120],[120,120],[-120,120],[-120,-120]] }
+        ]
+      },
+      {
+        name: '9. Schelpenroute door de duinen',
+        intro: 'Meerdere vorken lijken op elkaar. Gebruik het duinmeer, de bosrand en de driehoek van paden om precies te mikken.',
+        size: 270,
+        spawn: { x: -112, z: 106, yaw: -0.74 },
+        target: { x: 56, z: 34 },
+        roads: [
+          { type: 'path', width: 7, points: [[-112,106],[-78,68],[-42,36],[0,8],[42,-18],[102,-46]] },
+          { type: 'path', width: 5, points: [[-42,36],[-8,54],[34,58],[56,34],[42,-18]] },
+          { type: 'path', width: 5, points: [[0,8],[-10,-34],[12,-76],[58,-100]] },
+          { type: 'path', width: 5, points: [[-92,-46],[-40,-34],[0,8],[56,34],[110,74]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -126, w: 270, d: 24, label: 'zee', block: true },
+          { type: 'ellipse', x: -44, z: -42, rx: 22, rz: 16, label: 'ven', block: true },
+          { type: 'ellipse', x: 72, z: -22, rx: 16, rz: 12, label: 'poel', block: true }
+        ],
+        buildings: [
+          { x: -92, z: 88, w: 24, d: 18, h: 7, label: 'routehut', kind: 'hut', color: 0xd8b169 },
+          { x: 100, z: 70, w: 24, d: 18, h: 7, label: 'observatie', kind: 'hut', color: 0xbfc28a }
+        ],
+        forests: [
+          { x: -88, z: 4, w: 58, d: 76, count: 58 },
+          { x: 86, z: 64, w: 64, d: 62, count: 52 }
+        ],
+        hills: [
+          { x: 18, z: -58, rx: 62, rz: 24, h: 11, label: 'lange rug' },
+          { x: 62, z: 20, rx: 42, rz: 28, h: 8, label: 'driehoekduin' },
+          { x: -62, z: 48, rx: 34, rz: 22, h: 7, label: 'bosduin' }
+        ],
+        landmarks: [
+          { type: 'signpost', x: 0, z: 8, label: 'splitsing' },
+          { type: 'lookout', x: 56, z: 34, label: 'lage uitkijk' },
+          { type: 'campfire', x: 34, z: 58, label: 'picknick' },
+          { type: 'umbrella', x: 58, z: -104, label: 'strand' }
+        ],
+        fences: [
+          { points: [[-130,-130],[130,-130],[130,130],[-130,130],[-130,-130]] }
+        ]
+      },
+      {
+        name: '10. Eilandkop met pier',
+        intro: 'Het eindlevel combineert zee aan twee kanten, een vuurtoren, bosstroken en een pier. Kies eerst je noordlijn, daarna pas details.',
+        size: 270,
+        spawn: { x: -108, z: 98, yaw: -0.76 },
+        target: { x: 34, z: -42 },
+        roads: [
+          { type: 'path', width: 8, points: [[-108,98],[-72,62],[-36,28],[0,-4],[34,-42],[72,-76],[108,-96]] },
+          { type: 'path', width: 5, points: [[-98,12],[-44,18],[0,-4],[48,12],[94,42]] },
+          { type: 'path', width: 5, points: [[-12,104],[-8,54],[0,-4],[-2,-58]] },
+          { type: 'road', width: 8, points: [[54,-72],[92,-72],[118,-76]] }
+        ],
+        water: [
+          { type: 'rect', x: 0, z: -126, w: 270, d: 24, label: 'zee noord', block: true },
+          { type: 'rect', x: 126, z: 0, w: 24, d: 270, label: 'zee oost', block: true },
+          { type: 'ellipse', x: -70, z: -50, rx: 20, rz: 14, label: 'duinven', block: true }
+        ],
+        buildings: [
+          { x: -86, z: 82, w: 26, d: 18, h: 7, label: 'wachtershuis', kind: 'hut', color: 0xd7ae74 },
+          { x: 78, z: 42, w: 26, d: 18, h: 7, label: 'strandtent', kind: 'pavilion', color: 0xe5b766 }
+        ],
+        forests: [
+          { x: -82, z: 24, w: 62, d: 62, count: 52 },
+          { x: 76, z: 44, w: 58, d: 52, count: 38 }
+        ],
+        hills: [
+          { x: 4, z: -58, rx: 70, rz: 24, h: 12, label: 'eindduin' },
+          { x: 74, z: -28, rx: 34, rz: 26, h: 8, label: 'pierduin' },
+          { x: -72, z: 62, rx: 36, rz: 22, h: 6, label: 'boskop' }
+        ],
+        landmarks: [
+          { type: 'lighthouse', x: -18, z: -72, label: 'vuurtoren' },
+          { type: 'pier', x: 92, z: -76, label: 'pier' },
+          { type: 'lookout', x: 34, z: -42, label: 'uitzichtpunt' },
+          { type: 'lifeguard', x: 78, z: -98, label: 'redding' },
+          { type: 'signpost', x: 0, z: -4, label: 'hart van kop' }
+        ],
+        fences: [
+          { points: [[-130,-130],[130,-130],[130,130],[-130,130],[-130,-130]] }
+        ]
+      }
+    ];
+
+    const dom = {
+      mount: document.getElementById('threeMount'),
+      mapCanvas: document.getElementById('mapCanvas'),
+      bigMapCanvas: document.getElementById('bigMapCanvas'),
+      miniResultMap: document.getElementById('miniResultMap'),
+      startModal: document.getElementById('startModal'),
+      resultModal: document.getElementById('resultModal'),
+      mapModal: document.getElementById('mapModal'),
+      finishModal: document.getElementById('finishModal'),
+      threeMissing: document.getElementById('threeMissing'),
+      startBtn: document.getElementById('startBtn'),
+      guessBtn: document.getElementById('guessBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      nextBtn: document.getElementById('nextBtn'),
+      resultNextBtn: document.getElementById('resultNextBtn'),
+      resultReplayBtn: document.getElementById('resultReplayBtn'),
+      restartGameBtn: document.getElementById('restartGameBtn'),
+      mapOnlyBtn: document.getElementById('mapOnlyBtn'),
+      closeMapBtn: document.getElementById('closeMapBtn'),
+      hudLevel: document.getElementById('hudLevel'),
+      hudScore: document.getElementById('hudScore'),
+      hudTimer: document.getElementById('hudTimer'),
+      hudHeading: document.getElementById('hudHeading'),
+      hudBest: document.getElementById('hudBest'),
+      levelTitle: document.getElementById('levelTitle'),
+      levelStory: document.getElementById('levelStory'),
+      lockHint: document.getElementById('lockHint'),
+      resultTitle: document.getElementById('resultTitle'),
+      resultDistance: document.getElementById('resultDistance'),
+      resultScore: document.getElementById('resultScore'),
+      resultStars: document.getElementById('resultStars'),
+      resultFeedback: document.getElementById('resultFeedback'),
+      finishScore: document.getElementById('finishScore'),
+      finishAverage: document.getElementById('finishAverage'),
+      finishBest: document.getElementById('finishBest'),
+      finishText: document.getElementById('finishText'),
+      mapScaleText: document.getElementById('mapScaleText')
+    };
+
+    const state = {
+      levelIndex: 0,
+      totalScore: 0,
+      levelScores: [],
+      bestTotal: Number(localStorage.getItem('kruisOpDeKaartBestStrand') || 0),
+      startedAt: performance.now(),
+      guessed: false,
+      lastResult: null,
+      yaw: 0,
+      pitch: 0.28,
+      keys: Object.create(null),
+      active: false,
+      collisionRadius: 2.0,
+      player: { x: 0, y: 0, z: 0, vy: 0, grounded: true, heading: 0 },
+      cameraDistance: 16,
+      cameraHeight: 7
+    };
+
+    let scene, camera, renderer, clock;
+    let worldGroup = null;
+    let playerModel = null;
+    let labelSprites = [];
+    let materials = {};
+
+    if (!window.THREE) {
+      dom.threeMissing.style.display = 'flex';
+      return;
+    }
+
+    initThree();
+    bindEvents();
+    loadLevel(0, true);
+    animate();
+
+    function initThree() {
+      materials = {
+        ground: new THREE.MeshLambertMaterial({ color: COLORS.ground }),
+        ground2: new THREE.MeshLambertMaterial({ color: COLORS.ground2 }),
+        dune: new THREE.MeshLambertMaterial({ color: COLORS.dune }),
+        grass: new THREE.MeshLambertMaterial({ color: COLORS.grass }),
+        shell: new THREE.MeshLambertMaterial({ color: COLORS.shell }),
+        yellow: new THREE.MeshLambertMaterial({ color: COLORS.yellow }),
+        path: new THREE.MeshLambertMaterial({ color: COLORS.path }),
+        road: new THREE.MeshLambertMaterial({ color: COLORS.road }),
+        rail: new THREE.MeshLambertMaterial({ color: COLORS.rail }),
+        water: new THREE.MeshLambertMaterial({ color: COLORS.water, transparent: true, opacity: 0.92 }),
+        building: new THREE.MeshLambertMaterial({ color: COLORS.building }),
+        roof: new THREE.MeshLambertMaterial({ color: COLORS.roof }),
+        forest: new THREE.MeshLambertMaterial({ color: COLORS.forest }),
+        trunk: new THREE.MeshLambertMaterial({ color: COLORS.trunk }),
+        fence: new THREE.MeshLambertMaterial({ color: COLORS.fence }),
+        stone: new THREE.MeshLambertMaterial({ color: COLORS.stone }),
+        white: new THREE.MeshLambertMaterial({ color: 0xf7f0dc }),
+        dark: new THREE.MeshLambertMaterial({ color: 0x38322b }),
+        red: new THREE.MeshLambertMaterial({ color: COLORS.target }),
+        blue: new THREE.MeshLambertMaterial({ color: COLORS.guess })
+      };
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xbfe7f2);
+      scene.fog = new THREE.Fog(0xbfe7f2, 170, 430);
+
+      camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 900);
+      camera.position.set(0, 10, 16);
+      camera.rotation.order = 'YXZ';
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.domElement.className = 'threeCanvas';
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      dom.mount.appendChild(renderer.domElement);
+
+      const hemi = new THREE.HemisphereLight(0xf7f2de, 0x6a8d65, 2.2);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xfff0d0, 2.0);
+      sun.position.set(-70, 110, 55);
+      sun.castShadow = true;
+      sun.shadow.camera.left = -170;
+      sun.shadow.camera.right = 170;
+      sun.shadow.camera.top = 170;
+      sun.shadow.camera.bottom = -170;
+      sun.shadow.mapSize.width = 2048;
+      sun.shadow.mapSize.height = 2048;
+      scene.add(sun);
+
+      clock = new THREE.Clock();
+      addSkyDecor();
+      playerModel = createPlayerMascot();
+      scene.add(playerModel);
+    }
+
+    function bindEvents() {
+      window.addEventListener('resize', onResize);
+
+      document.addEventListener('keydown', (e) => {
+        state.keys[e.code] = true;
+        if (e.code === 'KeyG' && state.active && !state.guessed) makeGuess();
+        if (e.code === 'KeyR' && state.active) resetPlayer();
+        if (e.code === 'Space' && state.active && !state.guessed) { e.preventDefault(); jumpPlayer(); }
+        if (e.code === 'KeyC' && state.active) toggleCameraDistance();
+        if (e.code === 'Escape') closeAllNonResultModals();
+      });
+
+      document.addEventListener('keyup', (e) => {
+        state.keys[e.code] = false;
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (document.pointerLockElement !== renderer.domElement || !state.active) return;
+        state.yaw -= e.movementX * 0.0024;
+        state.pitch -= e.movementY * 0.0016;
+        state.pitch = clamp(state.pitch, -0.25, 0.78);
+      });
+
+      document.addEventListener('pointerlockchange', () => {
+        const locked = document.pointerLockElement === renderer.domElement;
+        dom.lockHint.classList.toggle('visible', state.active && !locked);
+      });
+
+      renderer.domElement.addEventListener('click', () => {
+        if (!state.active) return;
+        if (document.pointerLockElement !== renderer.domElement) {
+          renderer.domElement.requestPointerLock();
+        }
+      });
+
+      dom.startBtn.addEventListener('click', () => {
+        dom.startModal.classList.remove('visible');
+        state.active = true;
+        dom.lockHint.classList.add('visible');
+        state.startedAt = performance.now();
+      });
+
+      dom.guessBtn.addEventListener('click', makeGuess);
+      dom.resetBtn.addEventListener('click', resetPlayer);
+      dom.nextBtn.addEventListener('click', nextLevel);
+      dom.resultNextBtn.addEventListener('click', nextLevel);
+      dom.resultReplayBtn.addEventListener('click', replayLevel);
+      dom.restartGameBtn.addEventListener('click', restartGame);
+      dom.mapOnlyBtn.addEventListener('click', () => {
+        drawMap(dom.bigMapCanvas, currentLevel(), state.lastResult);
+        dom.mapModal.classList.add('visible');
+      });
+      dom.closeMapBtn.addEventListener('click', () => dom.mapModal.classList.remove('visible'));
+    }
+
+    function currentLevel() {
+      return levels[state.levelIndex];
+    }
+
+    function loadLevel(index, keepScore) {
+      state.levelIndex = index;
+      state.guessed = false;
+      state.lastResult = null;
+      state.startedAt = performance.now();
+      state.active = !dom.startModal.classList.contains('visible');
+      dom.guessBtn.disabled = false;
+      dom.nextBtn.disabled = true;
+      dom.resultModal.classList.remove('visible');
+      dom.finishModal.classList.remove('visible');
+      dom.mapModal.classList.remove('visible');
+      if (!keepScore) updateHud();
+
+      buildWorld(currentLevel());
+      resetPlayer();
+      drawMap(dom.mapCanvas, currentLevel(), null);
+      dom.levelTitle.textContent = currentLevel().name;
+      dom.levelStory.textContent = currentLevel().intro;
+      dom.mapScaleText.textContent = '1 vak = 20 m';
+      updateHud();
+    }
+
+    function buildWorld(level) {
+      labelSprites.forEach(s => s.material.map && s.material.map.dispose());
+      labelSprites = [];
+      if (worldGroup) {
+        scene.remove(worldGroup);
+        disposeObject(worldGroup);
+      }
+      worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      const ground = new THREE.Mesh(new THREE.BoxGeometry(level.size, 0.45, level.size), materials.ground);
+      ground.position.y = -0.25;
+      ground.receiveShadow = true;
+      worldGroup.add(ground);
+
+      addSubtleTiles(level);
+      addCoastalBackdrop(level);
+      addHills(level);
+      addWater(level);
+      addRoads(level);
+      addBuildings(level);
+      addWalls(level);
+      addFences(level);
+      addForests(level);
+      addBeachDetails(level);
+      addLandmarks(level);
+      addBoundaryMarkers(level);
+    }
+
+    function disposeObject(obj) {
+      obj.traverse((child) => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material && !Object.values(materials).includes(child.material)) {
+          if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+          else child.material.dispose();
+        }
+      });
+    }
+
+    function addSubtleTiles(level) {
+      const seed = seedFromText(level.name);
+      const rnd = mulberry32(seed);
+      const half = level.size / 2;
+      for (let i = 0; i < 24; i++) {
+        const w = 12 + rnd() * 34;
+        const d = 8 + rnd() * 28;
+        const x = -half + rnd() * level.size;
+        const z = -half + rnd() * level.size;
+        const geo = new THREE.BoxGeometry(w, 0.05, d);
+        const mat = rnd() > 0.45 ? materials.ground2 : materials.ground;
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, 0.01, z);
+        m.rotation.y = rnd() * TAU;
+        m.receiveShadow = true;
+        worldGroup.add(m);
+      }
+    }
+
+    function addHills(level) {
+      (level.hills || []).forEach(h => {
+        const geo = new THREE.SphereGeometry(1, 24, 10);
+        const mat = materials.dune;
+        const hill = new THREE.Mesh(geo, mat);
+        hill.position.set(h.x, h.h * 0.18 - 0.5, h.z);
+        hill.scale.set(h.rx, h.h, h.rz);
+        hill.receiveShadow = true;
+        hill.castShadow = false;
+        worldGroup.add(hill);
+        addLabel(h.label, h.x, h.z, h.h + 3, 0.9);
+      });
+    }
+
+    function addWater(level) {
+      (level.water || []).forEach(w => {
+        if (w.type === 'ellipse') {
+          const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 56), materials.water);
+          mesh.rotation.x = -Math.PI / 2;
+          mesh.scale.set(w.rx, w.rz, 1);
+          mesh.position.set(w.x, 0.06, w.z);
+          mesh.receiveShadow = true;
+          worldGroup.add(mesh);
+          addWaterRim(w.x, w.z, w.rx, w.rz);
+        } else if (w.type === 'rect') {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, 0.08, w.d), materials.water);
+          mesh.position.set(w.x, 0.04, w.z);
+          mesh.receiveShadow = true;
+          worldGroup.add(mesh);
+        } else if (w.type === 'river') {
+          forEachSegment(w.points, (a, b) => addStrip(a, b, w.width, 0.08, materials.water, 0.05));
+        } else if (w.type === 'ring') {
+          const outer = new THREE.Mesh(new THREE.RingGeometry(1, 1.32, 84), materials.water);
+          outer.rotation.x = -Math.PI / 2;
+          outer.scale.set(w.innerRx, w.innerRz, 1);
+          outer.position.set(w.x, 0.05, w.z);
+          worldGroup.add(outer);
+        }
+        if (w.label) addLabel(w.label, w.x || 0, w.z || 0, 2.6, 0.8);
+      });
+    }
+
+    function addWaterRim(x, z, rx, rz) {
+      const geo = new THREE.TorusGeometry(1, 0.025, 6, 72);
+      const mat = new THREE.MeshLambertMaterial({ color: 0xc4d4ac });
+      const rim = new THREE.Mesh(geo, mat);
+      rim.position.set(x, 0.08, z);
+      rim.rotation.x = Math.PI / 2;
+      rim.scale.set(rx, rz, 1);
+      rim.receiveShadow = true;
+      worldGroup.add(rim);
+    }
+
+    function addRoads(level) {
+      (level.roads || []).forEach(r => {
+        const mat = r.type === 'rail' ? materials.rail : (r.type === 'road' ? materials.road : materials.path);
+        forEachSegment(r.points, (a, b) => {
+          addStrip(a, b, r.width, r.type === 'rail' ? 0.10 : 0.11, mat, 0.08);
+          if (r.type === 'rail') addRails(a, b, r.width);
+        });
+      });
+    }
+
+    function addStrip(a, b, width, height, mat, y) {
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      const geo = new THREE.BoxGeometry(len, height, width);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2);
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      mesh.receiveShadow = true;
+      worldGroup.add(mesh);
+    }
+
+    function addRails(a, b, width) {
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      const angle = -Math.atan2(dz, dx);
+      [-width * 0.27, width * 0.27].forEach(offset => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.45), materials.stone);
+        rail.position.set((a[0] + b[0]) / 2 + Math.sin(angle) * offset, 0.22, (a[1] + b[1]) / 2 + Math.cos(angle) * offset);
+        rail.rotation.y = angle;
+        rail.castShadow = true;
+        worldGroup.add(rail);
+      });
+    }
+
+    function addBuildings(level) {
+      (level.buildings || []).forEach((b, i) => {
+        const color = b.color || pickBuildingColor(i);
+        const mat = new THREE.MeshLambertMaterial({ color });
+        const group = new THREE.Group();
+        group.position.set(b.x, 0, b.z);
+
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
+        mesh.position.set(0, b.h / 2, 0);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+
+        const roofHeight = b.kind === 'bunker' ? 0.8 : 2.2;
+        const roofColor = b.kind === 'bunker' ? 0x8f8b83 : (b.roof || COLORS.roof);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(b.w + 1.8, roofHeight, b.d + 1.8), new THREE.MeshLambertMaterial({ color: roofColor }));
+        roof.position.set(0, b.h + roofHeight / 2, 0);
+        roof.castShadow = true;
+        group.add(roof);
+
+        if (b.kind !== 'bunker') {
+          const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(4, b.w * 0.22), Math.min(4.8, b.h * 0.55), 0.22), materials.dark);
+          door.position.set(0, Math.min(2.7, b.h * 0.34), -b.d/2 - 0.13);
+          group.add(door);
+          const windowMat = new THREE.MeshLambertMaterial({ color: 0xcbeaf3 });
+          [-0.28, 0.28].forEach(frac => {
+            const win = new THREE.Mesh(new THREE.BoxGeometry(Math.min(3.2, b.w * 0.18), Math.min(2.6, b.h * 0.28), 0.18), windowMat);
+            win.position.set(frac * b.w, b.h * 0.58, -b.d/2 - 0.14);
+            group.add(win);
+          });
+        } else {
+          const slit = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.55, 0.55, 0.2), materials.dark);
+          slit.position.set(0, b.h * 0.55, -b.d/2 - 0.12);
+          group.add(slit);
+        }
+
+        worldGroup.add(group);
+        if (b.label && (i % 2 === 0 || b.kind === 'pavilion')) addLabel(b.label, b.x, b.z, b.h + 5, 0.82);
+      });
+    }
+
+    function pickBuildingColor(i) {
+      const palette = [0xd8a45f, 0xc98858, 0xd1b486, 0xb98d73, 0xc6a25d, 0xd7c09a];
+      return palette[i % palette.length];
+    }
+
+    function addWalls(level) {
+      (level.walls || []).forEach(w => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), materials.stone);
+        mesh.position.set(w.x, w.h / 2, w.z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        worldGroup.add(mesh);
+      });
+    }
+
+    function addFences(level) {
+      (level.fences || []).forEach(f => {
+        forEachSegment(f.points, (a, b) => {
+          const dx = b[0] - a[0];
+          const dz = b[1] - a[1];
+          const len = Math.hypot(dx, dz);
+          const angle = -Math.atan2(dz, dx);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 1.0, 0.7), materials.fence);
+          rail.position.set((a[0]+b[0])/2, 1.4, (a[1]+b[1])/2);
+          rail.rotation.y = angle;
+          rail.castShadow = true;
+          worldGroup.add(rail);
+
+          const count = Math.max(2, Math.floor(len / 14));
+          for (let i = 0; i <= count; i++) {
+            const t = i / count;
+            const post = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.2, 1.2), materials.fence);
+            post.position.set(lerp(a[0], b[0], t), 1.6, lerp(a[1], b[1], t));
+            post.castShadow = true;
+            worldGroup.add(post);
+          }
+        });
+      });
+    }
+
+    function addForests(level) {
+      (level.forests || []).forEach((f, idx) => {
+        const rnd = mulberry32(seedFromText(level.name + ':' + idx));
+        for (let i = 0; i < f.count; i++) {
+          const x = f.x - f.w / 2 + rnd() * f.w;
+          const z = f.z - f.d / 2 + rnd() * f.d;
+          if (isPointInsideAnyHardFeature(level, x, z, 4)) continue;
+          addTree(x, z, 0.75 + rnd() * 0.65, rnd() * TAU);
+        }
+      });
+    }
+
+    function addTree(x, z, s, rot) {
+      const group = new THREE.Group();
+      group.position.set(x, 0, z);
+      group.rotation.y = rot;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * s, 0.7 * s, 4.0 * s, 7), materials.trunk);
+      trunk.position.set(0, 2.0 * s, 0);
+      trunk.castShadow = true;
+      group.add(trunk);
+
+      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(3.4 * s, 7.2 * s, 8), materials.forest);
+      crown1.position.set(0, 6.0 * s, 0);
+      crown1.castShadow = true;
+      group.add(crown1);
+      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(2.7 * s, 6.2 * s, 8), materials.forest);
+      crown2.position.set(0.3 * s, 9.4 * s, -0.1 * s);
+      crown2.castShadow = true;
+      group.add(crown2);
+      worldGroup.add(group);
+    }
+
+    function addLandmarks(level) {
+      (level.landmarks || []).forEach(l => {
+        if (l.type === 'bridge') addBridge(l);
+        else if (l.type === 'gazebo') addGazebo(l);
+        else if (l.type === 'statue') addStatue(l);
+        else if (l.type === 'playground') addPlayground(l);
+        else if (l.type === 'tower') addTower(l);
+        else if (l.type === 'campfire') addCampfire(l);
+        else if (l.type === 'crane') addCrane(l);
+        else if (l.type === 'pier') addPier(l);
+        else if (l.type === 'windmill') addWindmill(l);
+        else if (l.type === 'bench') addBench(l);
+        else if (l.type === 'church') addChurch(l);
+        else if (l.type === 'market') addMarket(l);
+        else if (l.type === 'tennis') addTennis(l);
+        else if (l.type === 'parking') addParking(l);
+        else if (l.type === 'bus') addBusLoop(l);
+        else if (l.type === 'obelisk') addObelisk(l);
+        else if (l.type === 'lighthouse') addLighthouse(l);
+        else if (l.type === 'lifeguard') addLifeguard(l);
+        else if (l.type === 'boardwalk') addBoardwalk(l);
+        else if (l.type === 'umbrella') addUmbrellaCluster(l);
+        else if (l.type === 'signpost') addSignpost(l);
+        else if (l.type === 'lookout') addLookout(l);
+        else if (l.type === 'surf') addSurfRack(l);
+        else if (l.type === 'camp') addTentCluster(l);
+        else if (l.type === 'bunker') addBunkerMarker(l);
+        if (l.label) addLabel(l.label, l.x, l.z, landmarkLabelHeight(l.type), 0.95);
+      });
+    }
+
+    function landmarkLabelHeight(type) {
+      if (['tower','windmill','church','crane','lighthouse'].includes(type)) return 26;
+      if (type === 'obelisk') return 15;
+      return 7.5;
+    }
+
+    function addBridge(l) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(25, 0.9, 8), new THREE.MeshLambertMaterial({ color: 0x8b6a4e }));
+      deck.position.set(l.x, 0.7, l.z);
+      deck.rotation.y = l.rot || 0;
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      worldGroup.add(deck);
+      [-4.8, 4.8].forEach(off => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(25, 1.1, 0.5), materials.fence);
+        rail.position.set(l.x + Math.sin(l.rot || 0) * off, 2.0, l.z + Math.cos(l.rot || 0) * off);
+        rail.rotation.y = l.rot || 0;
+        rail.castShadow = true;
+        worldGroup.add(rail);
+      });
+    }
+
+    function addGazebo(l) {
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * TAU;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5, 6), materials.white);
+        post.position.set(l.x + Math.cos(a)*4, 2.5, l.z + Math.sin(a)*4);
+        post.castShadow = true;
+        worldGroup.add(post);
+      }
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(6, 3, 8), materials.roof);
+      roof.position.set(l.x, 6.3, l.z);
+      roof.castShadow = true;
+      worldGroup.add(roof);
+    }
+
+    function addStatue(l) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.2, 4.5), materials.stone);
+      base.position.set(l.x, 0.6, l.z);
+      base.castShadow = true;
+      worldGroup.add(base);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 4.8, 8), materials.stone);
+      body.position.set(l.x, 3.2, l.z);
+      body.castShadow = true;
+      worldGroup.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 8), materials.stone);
+      head.position.set(l.x, 6.1, l.z);
+      head.castShadow = true;
+      worldGroup.add(head);
+    }
+
+    function addPlayground(l) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(18, 0.15, 12), new THREE.MeshLambertMaterial({ color: 0xcda66d }));
+      base.position.set(l.x, 0.12, l.z);
+      worldGroup.add(base);
+      const slide = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.4, 9), materials.red);
+      slide.position.set(l.x-4, 2.2, l.z);
+      slide.rotation.x = -0.45;
+      slide.castShadow = true;
+      worldGroup.add(slide);
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4), materials.blue);
+      cube.position.set(l.x+4, 1.5, l.z+2);
+      cube.castShadow = true;
+      worldGroup.add(cube);
+    }
+
+    function addTower(l) {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.3, 18, 8), materials.stone);
+      shaft.position.set(l.x, 9, l.z);
+      shaft.castShadow = true;
+      worldGroup.add(shaft);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(5.5, 5.2, 8), materials.roof);
+      top.position.set(l.x, 20.6, l.z);
+      top.castShadow = true;
+      worldGroup.add(top);
+    }
+
+    function addCampfire(l) {
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * TAU;
+        const rock = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 5), materials.stone);
+        rock.position.set(l.x + Math.cos(a)*3.2, 0.65, l.z + Math.sin(a)*3.2);
+        rock.scale.set(1, 0.55, 1);
+        worldGroup.add(rock);
+      }
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(1.8, 4, 7), new THREE.MeshLambertMaterial({ color: 0xe9823b }));
+      flame.position.set(l.x, 2.4, l.z);
+      worldGroup.add(flame);
+    }
+
+    function addCrane(l) {
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(3, 22, 3), materials.dark);
+      mast.position.set(l.x, 11, l.z);
+      mast.castShadow = true;
+      worldGroup.add(mast);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(30, 2, 2), materials.dark);
+      arm.position.set(l.x + 12, 20, l.z);
+      arm.castShadow = true;
+      worldGroup.add(arm);
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 1), materials.dark);
+      hook.position.set(l.x + 24, 15, l.z);
+      worldGroup.add(hook);
+    }
+
+    function addPier(l) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(24, 0.55, 7), new THREE.MeshLambertMaterial({ color: 0x8c6b4f }));
+      deck.position.set(l.x, 0.42, l.z);
+      deck.castShadow = true;
+      worldGroup.add(deck);
+      for (let i = -2; i <= 2; i++) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.8, 6), materials.fence);
+        post.position.set(l.x + i * 5.5, 1.1, l.z + 3.8);
+        post.castShadow = true;
+        worldGroup.add(post);
+      }
+    }
+
+    function addWindmill(l) {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 4.8, 18, 8), materials.white);
+      tower.position.set(l.x, 9, l.z);
+      tower.castShadow = true;
+      worldGroup.add(tower);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(5.2, 4.5, 8), materials.roof);
+      cap.position.set(l.x, 20, l.z);
+      cap.castShadow = true;
+      worldGroup.add(cap);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), materials.dark);
+      hub.position.set(l.x, 17, l.z - 4.7);
+      worldGroup.add(hub);
+      for (let i = 0; i < 4; i++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(1.2, 13, 0.45), materials.dark);
+        blade.position.set(l.x, 17, l.z - 5.2);
+        blade.rotation.z = i * Math.PI / 2 + 0.35;
+        worldGroup.add(blade);
+      }
+    }
+
+    function addBench(l) {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 2), materials.fence);
+      seat.position.set(l.x, 1.2, l.z);
+      seat.castShadow = true;
+      worldGroup.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(7, 1.8, 0.7), materials.fence);
+      back.position.set(l.x, 2.0, l.z+1.2);
+      back.castShadow = true;
+      worldGroup.add(back);
+    }
+
+    function addChurch(l) {
+      const nave = new THREE.Mesh(new THREE.BoxGeometry(22, 12, 34), materials.white);
+      nave.position.set(l.x, 6, l.z);
+      nave.castShadow = true;
+      worldGroup.add(nave);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(24, 3, 36), materials.roof);
+      roof.position.set(l.x, 13.5, l.z);
+      roof.castShadow = true;
+      worldGroup.add(roof);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(9, 25, 9), materials.white);
+      tower.position.set(l.x, 12.5, l.z - 20);
+      tower.castShadow = true;
+      worldGroup.add(tower);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(6.5, 10, 4), materials.roof);
+      spire.position.set(l.x, 30, l.z - 20);
+      spire.rotation.y = Math.PI / 4;
+      spire.castShadow = true;
+      worldGroup.add(spire);
+    }
+
+    function addMarket(l) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(30, 0.12, 22), new THREE.MeshLambertMaterial({ color: 0xd8c69e }));
+      base.position.set(l.x, 0.09, l.z);
+      worldGroup.add(base);
+      for (let i = -1; i <= 1; i++) {
+        const stall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.7, 4), i === 0 ? materials.red : materials.blue);
+        stall.position.set(l.x + i*8, 1.35, l.z + 2);
+        stall.castShadow = true;
+        worldGroup.add(stall);
+      }
+    }
+
+    function addTennis(l) {
+      const court = new THREE.Mesh(new THREE.BoxGeometry(28, 0.1, 15), new THREE.MeshLambertMaterial({ color: 0x6ea46f }));
+      court.position.set(l.x, 0.11, l.z);
+      worldGroup.add(court);
+      const net = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 15), materials.white);
+      net.position.set(l.x, 0.65, l.z);
+      worldGroup.add(net);
+      const line = new THREE.Mesh(new THREE.BoxGeometry(28, 0.12, 0.35), materials.white);
+      line.position.set(l.x, 0.2, l.z);
+      worldGroup.add(line);
+    }
+
+    function addParking(l) {
+      const lot = new THREE.Mesh(new THREE.BoxGeometry(32, 0.08, 22), new THREE.MeshLambertMaterial({ color: 0x858078 }));
+      lot.position.set(l.x, 0.09, l.z);
+      worldGroup.add(lot);
+      for (let i = -2; i <= 2; i++) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 18), materials.white);
+        stripe.position.set(l.x + i*5.5, 0.17, l.z);
+        worldGroup.add(stripe);
+      }
+    }
+
+    function addBusLoop(l) {
+      const bus = new THREE.Mesh(new THREE.BoxGeometry(11, 4, 4.5), new THREE.MeshLambertMaterial({ color: 0xe0b348 }));
+      bus.position.set(l.x, 2, l.z);
+      bus.castShadow = true;
+      worldGroup.add(bus);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1, 7, 1), materials.dark);
+      sign.position.set(l.x + 9, 3.5, l.z + 4);
+      worldGroup.add(sign);
+    }
+
+    function addObelisk(l) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(5, 1.2, 5), materials.stone);
+      base.position.set(l.x, 0.6, l.z);
+      worldGroup.add(base);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.1, 12, 4), materials.stone);
+      shaft.position.set(l.x, 7.1, l.z);
+      shaft.rotation.y = Math.PI / 4;
+      shaft.castShadow = true;
+      worldGroup.add(shaft);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4, 4), materials.stone);
+      tip.position.set(l.x, 15.2, l.z);
+      tip.rotation.y = Math.PI / 4;
+      worldGroup.add(tip);
+    }
+
+
+    function createPlayerMascot() {
+      const g = new THREE.Group();
+      const spongeMat = new THREE.MeshLambertMaterial({ color: 0xf6cf42 });
+      const spongeDark = new THREE.MeshLambertMaterial({ color: 0xc19725 });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: 0xfffbf0 });
+      const shortsMat = new THREE.MeshLambertMaterial({ color: 0x8d5a2f });
+      const tieMat = new THREE.MeshLambertMaterial({ color: 0xc9483f });
+      const eyeMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const pupilMat = new THREE.MeshLambertMaterial({ color: 0x2d2a26 });
+      const sockMat = new THREE.MeshLambertMaterial({ color: 0xf7f0dc });
+      const shoeMat = new THREE.MeshLambertMaterial({ color: 0x27231f });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 4.2, 1.25), spongeMat);
+      body.position.set(0, 4.2, 0);
+      body.castShadow = true;
+      g.add(body);
+
+      for (let i = 0; i < 16; i++) {
+        const rnd = mulberry32(900 + i * 77);
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.12 + rnd()*0.10, 0.12 + rnd()*0.10, 0.035, 12), spongeDark);
+        const side = i % 3;
+        hole.rotation.x = Math.PI / 2;
+        hole.position.set(-1.15 + rnd()*2.3, 3.0 + rnd()*2.4, -0.645);
+        if (side === 1) { hole.position.x = -1.52; hole.position.z = -0.2 + rnd()*0.7; hole.rotation.z = Math.PI/2; }
+        if (side === 2) { hole.position.x = 1.52; hole.position.z = -0.2 + rnd()*0.7; hole.rotation.z = Math.PI/2; }
+        g.add(hole);
+      }
+
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.75, 1.32), shirtMat);
+      shirt.position.set(0, 2.55, -0.01);
+      shirt.castShadow = true;
+      g.add(shirt);
+      const shorts = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.95, 1.34), shortsMat);
+      shorts.position.set(0, 1.8, -0.01);
+      shorts.castShadow = true;
+      g.add(shorts);
+      const tie = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.9, 4), tieMat);
+      tie.position.set(0, 2.48, -0.72);
+      tie.rotation.z = Math.PI;
+      tie.castShadow = true;
+      g.add(tie);
+
+      [-0.58, 0.58].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), eyeMat);
+        eye.position.set(x, 5.0, -0.68);
+        eye.scale.z = 0.35;
+        g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), pupilMat);
+        pupil.position.set(x, 4.97, -0.88);
+        pupil.scale.z = 0.35;
+        g.add(pupil);
+      });
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 10), spongeMat);
+      nose.position.set(0, 4.62, -0.95);
+      nose.rotation.x = Math.PI / 2;
+      g.add(nose);
+
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.05), pupilMat);
+      mouth.position.set(0, 4.28, -0.88);
+      g.add(mouth);
+
+      [-1.05, 1.05].forEach(x => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 2.1, 8), spongeMat);
+        arm.position.set(x * 1.35, 3.55, -0.08);
+        arm.rotation.z = x > 0 ? -0.45 : 0.45;
+        arm.castShadow = true;
+        g.add(arm);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), spongeMat);
+        hand.position.set(x * 1.75, 2.72, -0.1);
+        hand.castShadow = true;
+        g.add(hand);
+      });
+
+      [-0.72, 0.72].forEach(x => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.3, 8), sockMat);
+        leg.position.set(x, 0.92, 0);
+        leg.castShadow = true;
+        g.add(leg);
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.32, 1.05), shoeMat);
+        shoe.position.set(x, 0.18, -0.16);
+        shoe.castShadow = true;
+        g.add(shoe);
+      });
+
+      g.scale.set(0.82, 0.82, 0.82);
+      g.visible = true;
+      return g;
+    }
+
+    function addCoastalBackdrop(level) {
+      const half = level.size / 2;
+      const seaMat = new THREE.MeshLambertMaterial({ color: 0x69bfd7, transparent: true, opacity: 0.78 });
+      const sea = new THREE.Mesh(new THREE.BoxGeometry(level.size * 2.2, 0.06, 90), seaMat);
+      sea.position.set(0, -0.02, -half - 42);
+      sea.receiveShadow = true;
+      worldGroup.add(sea);
+
+      const foamMat = new THREE.MeshLambertMaterial({ color: 0xf4f3df, transparent: true, opacity: 0.82 });
+      for (let i = 0; i < 5; i++) {
+        const foam = new THREE.Mesh(new THREE.BoxGeometry(level.size * 1.3, 0.04, 1.2), foamMat);
+        foam.position.set(0, 0.09, -half + 5 + i * 5.8);
+        foam.rotation.y = (i % 2 ? -0.02 : 0.02);
+        worldGroup.add(foam);
+      }
+    }
+
+    function addBeachDetails(level) {
+      const rnd = mulberry32(seedFromText(level.name + ':beachdetails'));
+      const half = level.size / 2 - 8;
+      for (let i = 0; i < 90; i++) {
+        const x = -half + rnd() * half * 2;
+        const z = -half + rnd() * half * 2;
+        if (isPointInsideAnyHardFeature(level, x, z, 5)) continue;
+        if (rnd() < 0.55) addGrassClump(x, z, 0.55 + rnd() * 0.7, rnd() * TAU);
+        else if (rnd() < 0.75) addShell(x, z, 0.55 + rnd() * 0.8, rnd() * TAU);
+        else addPebble(x, z, 0.7 + rnd() * 0.9);
+      }
+      for (const h of (level.hills || [])) {
+        const count = Math.max(8, Math.floor((h.rx + h.rz) / 5));
+        for (let i = 0; i < count; i++) {
+          const a = rnd() * TAU;
+          const rr = 0.45 + rnd() * 0.45;
+          addGrassClump(h.x + Math.cos(a) * h.rx * rr, h.z + Math.sin(a) * h.rz * rr, 0.8 + rnd() * 0.9, a);
+        }
+      }
+    }
+
+    function addGrassClump(x, z, s, rot) {
+      const g = new THREE.Group();
+      g.position.set(x, 0.15, z);
+      g.rotation.y = rot;
+      for (let i = 0; i < 5; i++) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.13 * s, 2.2 * s, 5), materials.grass);
+        blade.position.set((i-2) * 0.28 * s, 0.95 * s, Math.sin(i) * 0.2 * s);
+        blade.rotation.z = (i-2) * 0.14;
+        blade.castShadow = true;
+        g.add(blade);
+      }
+      worldGroup.add(g);
+    }
+
+    function addShell(x, z, s, rot) {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.55 * s, 10, 6), materials.shell);
+      shell.position.set(x, 0.18, z);
+      shell.scale.set(1, 0.25, 0.7);
+      shell.rotation.y = rot;
+      shell.castShadow = true;
+      worldGroup.add(shell);
+    }
+
+    function addPebble(x, z, s) {
+      const pebble = new THREE.Mesh(new THREE.SphereGeometry(0.45 * s, 8, 5), materials.stone);
+      pebble.position.set(x, 0.22, z);
+      pebble.scale.set(1.2, 0.35, 0.8);
+      pebble.castShadow = true;
+      worldGroup.add(pebble);
+    }
+
+    function addLighthouse(l) {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.8, 24, 18), materials.white);
+      base.position.set(l.x, 12, l.z);
+      base.castShadow = true;
+      worldGroup.add(base);
+      const stripeMat = new THREE.MeshLambertMaterial({ color: 0xd65b4d });
+      for (let y of [7, 15]) {
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(5.08, 5.55, 2.4, 18), stripeMat);
+        stripe.position.set(l.x, y, l.z);
+        stripe.castShadow = true;
+        worldGroup.add(stripe);
+      }
+      const room = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 4.8, 4.2, 12), materials.white);
+      room.position.set(l.x, 26.1, l.z);
+      room.castShadow = true;
+      worldGroup.add(room);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(6.2, 4.5, 12), materials.roof);
+      cap.position.set(l.x, 30.5, l.z);
+      cap.castShadow = true;
+      worldGroup.add(cap);
+      const light = new THREE.PointLight(0xfff0b8, 0.7, 90);
+      light.position.set(l.x, 27, l.z);
+      worldGroup.add(light);
+    }
+
+    function addLifeguard(l) {
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(6, 5, 5), materials.fence);
+      legs.position.set(l.x, 2.5, l.z);
+      legs.castShadow = true;
+      worldGroup.add(legs);
+      const hut = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 8), new THREE.MeshLambertMaterial({ color: 0xf2d062 }));
+      hut.position.set(l.x, 8, l.z);
+      hut.castShadow = true;
+      worldGroup.add(hut);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 9), materials.red);
+      roof.position.set(l.x, 11.7, l.z);
+      roof.castShadow = true;
+      worldGroup.add(roof);
+    }
+
+    function addBoardwalk(l) {
+      const rot = l.rot || 0;
+      const deckMat = new THREE.MeshLambertMaterial({ color: 0x9a7650 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(30, 0.35, 6), deckMat);
+      deck.position.set(l.x, 0.26, l.z);
+      deck.rotation.y = rot;
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      worldGroup.add(deck);
+      for (let i = -5; i <= 5; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, 6.4), materials.fence);
+        slat.position.set(l.x + Math.cos(rot) * i * 2.6, 0.55, l.z - Math.sin(rot) * i * 2.6);
+        slat.rotation.y = rot;
+        worldGroup.add(slat);
+      }
+    }
+
+    function addUmbrellaCluster(l) {
+      for (let i = 0; i < 4; i++) {
+        const a = i * TAU / 4;
+        const x = l.x + Math.cos(a) * 5;
+        const z = l.z + Math.sin(a) * 4;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.3, 8), materials.fence);
+        pole.position.set(x, 2.1, z);
+        worldGroup.add(pole);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.1, 16), i % 2 ? materials.red : materials.blue);
+        shade.position.set(x, 4.3, z);
+        shade.rotation.y = a;
+        shade.castShadow = true;
+        worldGroup.add(shade);
+      }
+    }
+
+    function addSignpost(l) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.32, 5, 8), materials.fence);
+      post.position.set(l.x, 2.5, l.z);
+      post.castShadow = true;
+      worldGroup.add(post);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.4, 0.42), materials.white);
+      sign.position.set(l.x + 2.5, 4.1, l.z);
+      sign.rotation.y = 0.25;
+      sign.castShadow = true;
+      worldGroup.add(sign);
+    }
+
+    function addLookout(l) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(8, 0.8, 8), materials.fence);
+      deck.position.set(l.x, 5.8, l.z);
+      deck.castShadow = true;
+      worldGroup.add(deck);
+      [-3,3].forEach(dx => [-3,3].forEach(dz => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,6,8), materials.fence);
+        leg.position.set(l.x+dx, 3, l.z+dz);
+        leg.castShadow = true;
+        worldGroup.add(leg);
+      }));
+      const stairs = new THREE.Mesh(new THREE.BoxGeometry(7, 0.45, 2), materials.fence);
+      stairs.position.set(l.x - 5.2, 2.8, l.z);
+      stairs.rotation.z = -0.55;
+      stairs.castShadow = true;
+      worldGroup.add(stairs);
+    }
+
+    function addSurfRack(l) {
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(8, 2, 1), materials.fence);
+      rack.position.set(l.x, 1.2, l.z);
+      worldGroup.add(rack);
+      const colors = [0xe84f42, 0xf1d35d, 0x6bb9d1, 0xffffff];
+      for (let i = 0; i < 4; i++) {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.0, 6.5, 0.35), new THREE.MeshLambertMaterial({ color: colors[i] }));
+        board.position.set(l.x - 3 + i*2, 3.4, l.z - 0.4);
+        board.rotation.z = 0.12 * (i-1.5);
+        board.castShadow = true;
+        worldGroup.add(board);
+      }
+    }
+
+    function addTentCluster(l) {
+      const colors = [0x6dbb75, 0xefc45c, 0x7bb6d6];
+      for (let i = 0; i < 3; i++) {
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(3.2, 4.2, 4), new THREE.MeshLambertMaterial({ color: colors[i % colors.length] }));
+        tent.position.set(l.x + (i-1)*5.5, 2.1, l.z + Math.sin(i)*2.5);
+        tent.rotation.y = Math.PI / 4;
+        tent.castShadow = true;
+        worldGroup.add(tent);
+      }
+    }
+
+    function addBunkerMarker(l) {
+      const bunker = new THREE.Mesh(new THREE.BoxGeometry(12, 3.6, 8), materials.stone);
+      bunker.position.set(l.x, 1.8, l.z);
+      bunker.castShadow = true;
+      worldGroup.add(bunker);
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(7, 0.6, 0.2), materials.dark);
+      slit.position.set(l.x, 2.5, l.z - 4.1);
+      worldGroup.add(slit);
+    }
+
+    function addBoundaryMarkers(level) {
+      const half = level.size / 2;
+      for (let i = -half + 20; i < half; i += 40) {
+        addTinyPost(i, -half + 2);
+        addTinyPost(i, half - 2);
+        addTinyPost(-half + 2, i);
+        addTinyPost(half - 2, i);
+      }
+    }
+
+    function addTinyPost(x, z) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.5, 1.3), materials.fence);
+      post.position.set(x, 2.25, z);
+      post.castShadow = true;
+      worldGroup.add(post);
+    }
+
+    function addSkyDecor() {
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xf7f4e8, transparent: true, opacity: 0.92 });
+      for (let i = 0; i < 9; i++) {
+        const g = new THREE.Group();
+        const x = -220 + i * 55;
+        const z = -190 + (i % 3) * 80;
+        g.position.set(x, 80 + (i % 4) * 6, z);
+        for (let j = 0; j < 4; j++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(8 + j * 1.6, 12, 8), cloudMat);
+          puff.position.set(j * 9, Math.sin(j) * 2, Math.cos(j) * 4);
+          puff.scale.y = 0.45;
+          g.add(puff);
+        }
+        scene.add(g);
+      }
+    }
+
+    function addLabel(text, x, z, y, scale) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const ratio = 2;
+      canvas.width = 256 * ratio;
+      canvas.height = 68 * ratio;
+      ctx.scale(ratio, ratio);
+      ctx.clearRect(0, 0, 256, 68);
+      ctx.fillStyle = 'rgba(244,236,213,.88)';
+      roundedRect(ctx, 8, 10, 240, 42, 16);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(46,42,36,.25)';
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 8, 10, 240, 42, 16);
+      ctx.stroke();
+      ctx.fillStyle = '#2e2a24';
+      ctx.font = '700 20px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 31);
+      const texture = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+      sprite.position.set(x, y, z);
+      sprite.scale.set(22 * scale, 6 * scale, 1);
+      worldGroup.add(sprite);
+      labelSprites.push(sprite);
+    }
+
+    function roundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function resetPlayer() {
+      const level = currentLevel();
+      state.player.x = level.spawn.x;
+      state.player.z = level.spawn.z;
+      state.player.y = 0;
+      state.player.vy = 0;
+      state.player.grounded = true;
+      state.player.heading = level.spawn.yaw;
+      state.yaw = level.spawn.yaw;
+      state.pitch = 0.28;
+      updatePlayerModel(0);
+      updateCameraFollow(0.016, true);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      if (state.active && !state.guessed) updatePlayer(dt);
+      updatePlayerModel(dt);
+      updateCameraFollow(dt, false);
+      updateHud();
+      renderer.render(scene, camera);
+    }
+
+    function updatePlayer(dt) {
+      const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+      let dx = 0;
+      let dz = 0;
+      if (state.keys.KeyW || state.keys.ArrowUp) { dx += forward.x; dz += forward.z; }
+      if (state.keys.KeyS || state.keys.ArrowDown) { dx -= forward.x; dz -= forward.z; }
+      if (state.keys.KeyD || state.keys.ArrowRight) { dx += right.x; dz += right.z; }
+      if (state.keys.KeyA || state.keys.ArrowLeft) { dx -= right.x; dz -= right.z; }
+      const len = Math.hypot(dx, dz);
+      if (len > 0) {
+        dx /= len; dz /= len;
+        const speed = state.keys.ShiftLeft || state.keys.ShiftRight ? 24 : 14;
+        const nx = state.player.x + dx * speed * dt;
+        const nz = state.player.z + dz * speed * dt;
+        tryMove(nx, state.player.z);
+        tryMove(state.player.x, nz);
+        state.player.heading = Math.atan2(dx, dz);
+      }
+
+      state.player.vy -= 24 * dt;
+      state.player.y += state.player.vy * dt;
+      if (state.player.y <= 0) {
+        state.player.y = 0;
+        state.player.vy = 0;
+        state.player.grounded = true;
+      }
+    }
+
+    function jumpPlayer() {
+      if (!state.player.grounded) return;
+      state.player.vy = 10.5;
+      state.player.grounded = false;
+    }
+
+    function toggleCameraDistance() {
+      state.cameraDistance = state.cameraDistance > 13 ? 11 : 16;
+      state.cameraHeight = state.cameraDistance > 13 ? 7 : 5.6;
+    }
+
+    function updatePlayerModel(dt) {
+      if (!playerModel) return;
+      const bob = state.player.grounded ? Math.sin(performance.now() * 0.008) * 0.08 : 0;
+      playerModel.position.set(state.player.x, state.player.y + bob, state.player.z);
+      playerModel.rotation.y = lerpAngle(playerModel.rotation.y, state.player.heading, Math.min(1, dt * 12));
+    }
+
+    function updateCameraFollow(dt, snap) {
+      const target = new THREE.Vector3(state.player.x, state.player.y + 4.2, state.player.z);
+      const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      const distance = state.cameraDistance - state.pitch * 4.2;
+      const height = state.cameraHeight + state.pitch * 7.2 + state.player.y * 0.25;
+      const desired = new THREE.Vector3(
+        state.player.x - forward.x * distance,
+        state.player.y + height,
+        state.player.z - forward.z * distance
+      );
+      if (snap) camera.position.copy(desired);
+      else camera.position.lerp(desired, Math.min(1, dt * 7.5));
+      camera.lookAt(target);
+    }
+
+    function lerpAngle(a, b, t) {
+      let d = ((b - a + Math.PI) % TAU) - Math.PI;
+      return a + d * t;
+    }
+
+    function tryMove(x, z) {
+      const level = currentLevel();
+      const half = level.size / 2 - 4;
+      const nx = clamp(x, -half, half);
+      const nz = clamp(z, -half, half);
+      if (!isBlocked(level, nx, nz)) {
+        state.player.x = nx;
+        state.player.z = nz;
+      }
+    }
+
+    function isBlocked(level, x, z) {
+      const r = state.collisionRadius;
+      for (const b of (level.buildings || [])) {
+        if (pointInExpandedRect(x, z, b.x, b.z, b.w, b.d, r)) return true;
+      }
+      for (const w of (level.walls || [])) {
+        if (pointInExpandedRect(x, z, w.x, w.z, w.w, w.d, r) && !(state.player.y > 1.8 && w.h <= 4.2)) return true;
+      }
+      for (const water of (level.water || [])) {
+        if (!water.block) continue;
+        if (water.type === 'ellipse') {
+          const dx = (x - water.x) / (water.rx + r);
+          const dz = (z - water.z) / (water.rz + r);
+          if (dx*dx + dz*dz <= 1) return true;
+        } else if (water.type === 'rect') {
+          if (pointInExpandedRect(x, z, water.x, water.z, water.w, water.d, r)) return true;
+        } else if (water.type === 'river') {
+          for (let i = 0; i < water.points.length - 1; i++) {
+            if (distToSegment(x, z, water.points[i], water.points[i+1]) < water.width/2 + r) return true;
+          }
+        } else if (water.type === 'ring') {
+          const outer = ellipseValue(x, z, water.x, water.z, water.outerRx + r, water.outerRz + r);
+          const inner = ellipseValue(x, z, water.x, water.z, water.innerRx - r, water.innerRz - r);
+          if (outer <= 1 && inner >= 1) return true;
+        }
+      }
+      return false;
+    }
+
+    function isPointInsideAnyHardFeature(level, x, z, pad) {
+      for (const b of (level.buildings || [])) if (pointInExpandedRect(x, z, b.x, b.z, b.w, b.d, pad)) return true;
+      for (const w of (level.water || [])) {
+        if (w.type === 'ellipse' && ellipseValue(x, z, w.x, w.z, w.rx + pad, w.rz + pad) <= 1) return true;
+        if (w.type === 'rect' && pointInExpandedRect(x, z, w.x, w.z, w.w, w.d, pad)) return true;
+        if (w.type === 'river') {
+          for (let i = 0; i < w.points.length - 1; i++) if (distToSegment(x, z, w.points[i], w.points[i+1]) < w.width/2 + pad) return true;
+        }
+        if (w.type === 'ring') {
+          const outer = ellipseValue(x, z, w.x, w.z, w.outerRx + pad, w.outerRz + pad);
+          const inner = ellipseValue(x, z, w.x, w.z, w.innerRx - pad, w.innerRz - pad);
+          if (outer <= 1 && inner >= 1) return true;
+        }
+      }
+      return false;
+    }
+
+    function pointInExpandedRect(x, z, cx, cz, w, d, pad) {
+      return Math.abs(x - cx) <= w/2 + pad && Math.abs(z - cz) <= d/2 + pad;
+    }
+
+    function ellipseValue(x, z, cx, cz, rx, rz) {
+      return ((x-cx)*(x-cx))/(rx*rx) + ((z-cz)*(z-cz))/(rz*rz);
+    }
+
+    function distToSegment(px, pz, a, b) {
+      const ax = a[0], az = a[1], bx = b[0], bz = b[1];
+      const dx = bx - ax, dz = bz - az;
+      const len2 = dx*dx + dz*dz;
+      if (!len2) return Math.hypot(px-ax, pz-az);
+      const t = clamp(((px-ax)*dx + (pz-az)*dz) / len2, 0, 1);
+      return Math.hypot(px - (ax + t*dx), pz - (az + t*dz));
+    }
+
+    function makeGuess() {
+      if (!state.active || state.guessed) return;
+      state.guessed = true;
+      state.active = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+
+      const level = currentLevel();
+      const dx = state.player.x - level.target.x;
+      const dz = state.player.z - level.target.z;
+      const distance = Math.hypot(dx, dz);
+      const score = scoreForDistance(distance);
+      const stars = starsForScore(score);
+      const elapsed = (performance.now() - state.startedAt) / 1000;
+
+      state.totalScore += score;
+      state.levelScores[state.levelIndex] = score;
+      state.lastResult = {
+        guess: { x: state.player.x, z: state.player.z },
+        target: { ...level.target },
+        distance,
+        score,
+        stars,
+        elapsed
+      };
+
+      dom.guessBtn.disabled = true;
+      dom.nextBtn.disabled = false;
+      drawMap(dom.mapCanvas, level, state.lastResult);
+      showResult();
+      updateHud();
+    }
+
+    function scoreForDistance(distance) {
+      if (distance <= 2) return 5000;
+      const score = 5000 / (1 + Math.pow(distance / 18, 1.72));
+      return Math.max(0, Math.round(score));
+    }
+
+    function starsForScore(score) {
+      if (score >= 4800) return 'Perfect';
+      if (score >= 4200) return 'Meesterlijk';
+      if (score >= 3200) return 'Scherp';
+      if (score >= 1800) return 'Ok';
+      return 'Verdwaald';
+    }
+
+    function feedbackForDistance(distance, score) {
+      if (distance <= 2) return 'Perfect. Dit is exact kaartlezen: richting, afstand en omgeving kloppen.';
+      if (distance <= 8) return 'Heel sterk. Je zat binnen een paar passen van het kruis.';
+      if (distance <= 18) return 'Goed gelezen. Waarschijnlijk zat je landmark goed, maar de afstand net niet.';
+      if (distance <= 40) return 'Redelijk. Je zat in de juiste zone, maar miste een kruising, bocht of zijde van een landmark.';
+      return 'Nog zoeken. Probeer eerst noord-zuid te orienteren, kies twee harde landmarks en tel daarna meters of paden.';
+    }
+
+    function showResult() {
+      const r = state.lastResult;
+      dom.resultTitle.textContent = currentLevel().name + ' - resultaat';
+      dom.resultDistance.textContent = meters(r.distance) + ' m';
+      dom.resultScore.textContent = meters(r.score);
+      dom.resultStars.textContent = r.stars;
+      dom.resultFeedback.textContent = feedbackForDistance(r.distance, r.score);
+      drawMap(dom.miniResultMap, currentLevel(), r);
+      dom.resultNextBtn.textContent = state.levelIndex >= levels.length - 1 ? 'Bekijk eindscore' : 'Volgend level';
+      dom.resultModal.classList.add('visible');
+    }
+
+    function nextLevel() {
+      dom.resultModal.classList.remove('visible');
+      if (state.levelIndex >= levels.length - 1) {
+        finishGame();
+      } else {
+        loadLevel(state.levelIndex + 1, true);
+        state.active = true;
+        dom.lockHint.classList.add('visible');
+      }
+    }
+
+    function replayLevel() {
+      if (state.levelScores[state.levelIndex]) {
+        state.totalScore -= state.levelScores[state.levelIndex];
+        state.levelScores[state.levelIndex] = 0;
+      }
+      loadLevel(state.levelIndex, true);
+      state.active = true;
+      dom.lockHint.classList.add('visible');
+    }
+
+    function restartGame() {
+      state.totalScore = 0;
+      state.levelScores = [];
+      state.levelIndex = 0;
+      dom.finishModal.classList.remove('visible');
+      loadLevel(0, true);
+      state.active = true;
+      state.startedAt = performance.now();
+      dom.lockHint.classList.add('visible');
+    }
+
+    function finishGame() {
+      state.active = false;
+      const total = state.totalScore;
+      if (total > state.bestTotal) {
+        state.bestTotal = total;
+        localStorage.setItem('kruisOpDeKaartBestStrand', String(total));
+      }
+      const avg = Math.round(total / levels.length);
+      dom.finishScore.textContent = meters(total);
+      dom.finishAverage.textContent = meters(avg);
+      dom.finishBest.textContent = meters(state.bestTotal);
+      dom.finishText.textContent = finishFeedback(avg);
+      dom.finishModal.classList.add('visible');
+      updateHud();
+    }
+
+    function finishFeedback(avg) {
+      if (avg >= 4300) return 'Uitstekend. Je leest kaarten op landmark-, richting- en schaalniveau.';
+      if (avg >= 3200) return 'Sterk resultaat. Je bent consistent in de juiste zones beland.';
+      if (avg >= 2200) return 'Prima basis. Je winst zit vooral in preciezer afstand schatten vanaf vaste punten.';
+      return 'Goede oefenronde. Focus per level eerst op orientatie, daarna pas op details.';
+    }
+
+    function closeAllNonResultModals() {
+      dom.mapModal.classList.remove('visible');
+    }
+
+    function updateHud() {
+      dom.hudLevel.textContent = String(state.levelIndex + 1);
+      dom.hudScore.textContent = meters(state.totalScore);
+      dom.hudBest.textContent = meters(state.bestTotal);
+      const elapsed = Math.max(0, Math.floor((performance.now() - state.startedAt) / 1000));
+      const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const sec = String(elapsed % 60).padStart(2, '0');
+      dom.hudTimer.textContent = min + ':' + sec;
+      dom.hudHeading.textContent = headingText();
+    }
+
+    function headingText() {
+      const forwardX = -Math.sin(state.yaw);
+      const forwardZ = -Math.cos(state.yaw);
+      const deg = (Math.atan2(forwardX, -forwardZ) * 180 / Math.PI + 360) % 360;
+      const dirs = ['N','NO','O','ZO','Z','ZW','W','NW'];
+      return dirs[Math.round(deg / 45) % 8] + ' ' + Math.round(deg) + '°';
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function drawMap(canvas, level, result) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const pad = 42;
+      const scale = (W - pad * 2) / level.size;
+      const half = level.size / 2;
+      const toMap = (x, z) => ({
+        x: pad + (x + half) * scale,
+        y: pad + (z + half) * scale
+      });
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#f1dfad';
+      ctx.fillRect(0, 0, W, H);
+
+      drawPaperTexture(ctx, W, H, level.name);
+
+      ctx.save();
+      ctx.translate(pad, pad);
+      ctx.beginPath();
+      ctx.rect(0, 0, W - pad*2, H - pad*2);
+      ctx.clip();
+
+      drawMapGrid(ctx, W, H, pad, scale, level.size);
+      drawMapHills(ctx, level, toMap, scale);
+      drawMapForests(ctx, level, toMap, scale);
+      drawMapWater(ctx, level, toMap, scale);
+      drawMapRoads(ctx, level, toMap, scale);
+      drawMapWalls(ctx, level, toMap, scale);
+      drawMapBuildings(ctx, level, toMap, scale);
+      drawMapFences(ctx, level, toMap, scale);
+      drawMapLandmarks(ctx, level, toMap, scale);
+      drawTargetCross(ctx, toMap(level.target.x, level.target.z), 14);
+
+      if (result) drawGuessResult(ctx, toMap, result);
+
+      ctx.restore();
+      drawMapFrame(ctx, W, H, pad, level);
+      drawNorthAndScale(ctx, W, H, pad, scale);
+    }
+
+    function drawPaperTexture(ctx, W, H, seedText) {
+      const rnd = mulberry32(seedFromText(seedText + 'paper'));
+      ctx.save();
+      for (let i = 0; i < 700; i++) {
+        const a = 0.018 + rnd() * 0.035;
+        ctx.fillStyle = `rgba(75,58,34,${a})`;
+        ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd()*2, 1 + rnd()*2);
+      }
+      ctx.restore();
+    }
+
+    function drawMapGrid(ctx, W, H, pad, scale, size) {
+      const mapW = W - pad * 2;
+      const step = 20 * scale;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(96,78,55,.13)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= mapW + 0.1; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, mapW); ctx.stroke();
+      }
+      for (let y = 0; y <= mapW + 0.1; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(mapW, y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawMapHills(ctx, level, toMap, scale) {
+      (level.hills || []).forEach(h => {
+        const p = toMap(h.x, h.z);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(113,132,73,.62)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, (h.rx - i*7)*scale, (h.rz - i*5)*scale, 0, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawMapForests(ctx, level, toMap, scale) {
+      (level.forests || []).forEach((f, idx) => {
+        const p = toMap(f.x, f.z);
+        ctx.save();
+        ctx.fillStyle = 'rgba(78,132,76,.25)';
+        roundRectPath(ctx, p.x - f.w*scale/2, p.y - f.d*scale/2, f.w*scale, f.d*scale, 12);
+        ctx.fill();
+        const rnd = mulberry32(seedFromText(level.name + ':' + idx + ':maptrees'));
+        ctx.fillStyle = '#3f7f52';
+        const count = Math.min(36, Math.floor(f.count * 0.45));
+        for (let i = 0; i < count; i++) {
+          const x = p.x - f.w*scale/2 + rnd()*f.w*scale;
+          const y = p.y - f.d*scale/2 + rnd()*f.d*scale;
+          drawTreeIcon(ctx, x, y, 3.2 + rnd()*2.4);
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawMapWater(ctx, level, toMap, scale) {
+      ctx.save();
+      ctx.fillStyle = '#78c1d6';
+      ctx.strokeStyle = '#37869e';
+      ctx.lineWidth = 3;
+      (level.water || []).forEach(w => {
+        if (w.type === 'ellipse') {
+          const p = toMap(w.x, w.z);
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, w.rx*scale, w.rz*scale, 0, 0, TAU);
+          ctx.fill(); ctx.stroke();
+          labelOnMap(ctx, w.label, p.x, p.y);
+        } else if (w.type === 'rect') {
+          const p = toMap(w.x, w.z);
+          ctx.fillRect(p.x - w.w*scale/2, p.y - w.d*scale/2, w.w*scale, w.d*scale);
+          ctx.strokeRect(p.x - w.w*scale/2, p.y - w.d*scale/2, w.w*scale, w.d*scale);
+          labelOnMap(ctx, w.label, p.x, p.y);
+        } else if (w.type === 'river') {
+          drawPolyline(ctx, w.points.map(pt => toMap(pt[0], pt[1])), w.width*scale, '#87c2d2', '#4f8aa3');
+        } else if (w.type === 'ring') {
+          const p = toMap(w.x, w.z);
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, w.outerRx*scale, w.outerRz*scale, 0, 0, TAU);
+          ctx.ellipse(p.x, p.y, w.innerRx*scale, w.innerRz*scale, 0, 0, TAU, true);
+          ctx.fill('evenodd');
+          ctx.stroke();
+          labelOnMap(ctx, w.label, p.x, p.y - w.outerRz*scale - 8);
+        }
+      });
+      ctx.restore();
+    }
+
+    function drawMapRoads(ctx, level, toMap, scale) {
+      (level.roads || []).forEach(r => {
+        const pts = r.points.map(pt => toMap(pt[0], pt[1]));
+        if (r.type === 'road') drawPolyline(ctx, pts, r.width*scale, '#9e9587', '#6f675d');
+        else if (r.type === 'rail') {
+          drawPolyline(ctx, pts, r.width*scale, '#5b544d', '#332e29');
+          ctx.setLineDash([12, 9]);
+          drawPolyline(ctx, pts, 2.2, '#d8d0bd', null);
+          ctx.setLineDash([]);
+        } else drawPolyline(ctx, pts, r.width*scale, '#d5b36c', '#a9833f');
+      });
+    }
+
+    function drawMapWalls(ctx, level, toMap, scale) {
+      ctx.save();
+      ctx.fillStyle = '#9f988c';
+      ctx.strokeStyle = '#645e55';
+      ctx.lineWidth = 2;
+      (level.walls || []).forEach(w => {
+        const p = toMap(w.x, w.z);
+        ctx.fillRect(p.x - w.w*scale/2, p.y - w.d*scale/2, w.w*scale, w.d*scale);
+        ctx.strokeRect(p.x - w.w*scale/2, p.y - w.d*scale/2, w.w*scale, w.d*scale);
+      });
+      ctx.restore();
+    }
+
+    function drawMapBuildings(ctx, level, toMap, scale) {
+      ctx.save();
+      (level.buildings || []).forEach((b, i) => {
+        const p = toMap(b.x, b.z);
+        ctx.fillStyle = ['#d8a45f','#c98858','#d1b486','#b98d73','#c6a25d','#d7c09a'][i % 6];
+        ctx.strokeStyle = '#5d4938';
+        ctx.lineWidth = 2;
+        roundRectPath(ctx, p.x - b.w*scale/2, p.y - b.d*scale/2, b.w*scale, b.d*scale, 6);
+        ctx.fill(); ctx.stroke();
+        if (b.label && (scale*b.w > 34 || i % 2 === 0)) labelOnMap(ctx, b.label, p.x, p.y);
+      });
+      ctx.restore();
+    }
+
+    function drawMapFences(ctx, level, toMap, scale) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(70,55,43,.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      (level.fences || []).forEach(f => {
+        const pts = f.points.map(pt => toMap(pt[0], pt[1]));
+        ctx.beginPath();
+        pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function drawMapLandmarks(ctx, level, toMap, scale) {
+      (level.landmarks || []).forEach(l => {
+        const p = toMap(l.x, l.z);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = '#2e2a24';
+        ctx.strokeStyle = '#2e2a24';
+        ctx.lineWidth = 2;
+        if (l.type === 'bridge') {
+          ctx.rotate(l.rot || 0);
+          ctx.fillStyle = '#8b6a4e';
+          ctx.fillRect(-14, -5, 28, 10);
+          ctx.strokeRect(-14, -5, 28, 10);
+        } else if (l.type === 'tower') {
+          ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(8, 7); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
+        } else if (l.type === 'windmill') {
+          ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.stroke();
+          for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI/2); ctx.fillRect(-1, -17, 2, 13); }
+        } else if (l.type === 'church') {
+          ctx.strokeRect(-8, -13, 16, 26); ctx.fillRect(-3, -22, 6, 10);
+        } else if (l.type === 'parking') {
+          ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('P', 0, 1);
+        } else if (l.type === 'tennis') {
+          ctx.strokeRect(-13, -7, 26, 14); ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(0,7); ctx.stroke();
+        } else if (l.type === 'bus') {
+          ctx.fillRect(-9, -4, 18, 8); ctx.fillStyle = '#f4ecd5'; ctx.fillRect(-5, -2, 10, 4);
+        } else if (l.type === 'obelisk') {
+          ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(6,8); ctx.lineTo(-6,8); ctx.closePath(); ctx.fill();
+        } else if (l.type === 'lighthouse') {
+          ctx.beginPath(); ctx.arc(0,0,7,0,TAU); ctx.stroke(); ctx.fillRect(-3,-13,6,26);
+        } else if (l.type === 'lifeguard') {
+          ctx.strokeRect(-7,-5,14,10); ctx.fillRect(-5,-10,10,4);
+        } else if (l.type === 'boardwalk') {
+          ctx.rotate(l.rot || 0); ctx.fillStyle = '#9a7650'; ctx.fillRect(-15,-3,30,6);
+        } else if (l.type === 'umbrella') {
+          ctx.beginPath(); ctx.arc(0,0,8,Math.PI,TAU); ctx.fill();
+        } else if (l.type === 'signpost') {
+          ctx.fillRect(-1,-8,2,16); ctx.fillRect(-1,-7,11,4);
+        } else if (l.type === 'lookout') {
+          ctx.strokeRect(-7,-7,14,14); ctx.fillRect(-4,-4,8,8);
+        } else if (l.type === 'surf') {
+          ctx.rotate(-0.4); ctx.fillRect(-10,-2,20,4);
+        } else if (l.type === 'camp') {
+          ctx.beginPath(); ctx.moveTo(0,-9); ctx.lineTo(9,8); ctx.lineTo(-9,8); ctx.closePath(); ctx.stroke();
+        } else if (l.type === 'bunker') {
+          ctx.fillStyle = '#8f8b83'; ctx.fillRect(-10,-6,20,12);
+        } else if (l.type === 'pier') {
+          ctx.fillStyle = '#8b6a4e'; ctx.fillRect(-14, -4, 28, 8);
+        } else if (l.type === 'crane') {
+          ctx.fillRect(-2, -10, 4, 20); ctx.fillRect(-2, -11, 22, 3);
+        } else if (l.type === 'market') {
+          ctx.strokeRect(-13, -9, 26, 18); ctx.fillRect(-8,-3,5,6); ctx.fillRect(3,-3,5,6);
+        } else {
+          ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+        if (l.label && !['bench'].includes(l.type)) labelOnMap(ctx, l.label, p.x, p.y + 16);
+      });
+    }
+
+    function drawTargetCross(ctx, p, size) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = '#d64b3c';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-size, 0); ctx.lineTo(size, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -size); ctx.lineTo(0, size); ctx.stroke();
+      ctx.strokeStyle = '#fff4e0';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-size, 0); ctx.lineTo(size, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -size); ctx.lineTo(0, size); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGuessResult(ctx, toMap, result) {
+      const t = toMap(result.target.x, result.target.z);
+      const g = toMap(result.guess.x, result.guess.z);
+      ctx.save();
+      ctx.strokeStyle = '#2c6b9e';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(g.x, g.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#2c6b9e';
+      ctx.strokeStyle = '#fff4e0';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(g.x, g.y, 9, 0, TAU); ctx.fill(); ctx.stroke();
+      labelBubble(ctx, 'jouw gok', g.x, g.y - 18, '#2c6b9e');
+      labelBubble(ctx, meters(result.distance) + ' m', (t.x+g.x)/2, (t.y+g.y)/2 - 12, '#2e2a24');
+      ctx.restore();
+    }
+
+    function drawMapFrame(ctx, W, H, pad, level) {
+      ctx.save();
+      ctx.strokeStyle = '#2e2a24';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(pad, pad, W-pad*2, H-pad*2);
+      ctx.fillStyle = 'rgba(46,42,36,.82)';
+      ctx.font = '900 16px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(level.name.replace(/^\d+\.\s*/, ''), pad, 28);
+      ctx.textAlign = 'right';
+      ctx.fillText('Kruis = doelpositie', W - pad, 28);
+      ctx.restore();
+    }
+
+    function drawNorthAndScale(ctx, W, H, pad, scale) {
+      ctx.save();
+      ctx.translate(W - pad - 34, pad + 42);
+      ctx.fillStyle = '#2e2a24';
+      ctx.strokeStyle = '#2e2a24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -25); ctx.lineTo(11, 8); ctx.lineTo(0, 3); ctx.lineTo(-11, 8); ctx.closePath(); ctx.fill();
+      ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -34);
+      ctx.restore();
+
+      const barM = 50;
+      const barPx = barM * scale;
+      ctx.save();
+      ctx.translate(pad + 18, H - pad - 22);
+      ctx.strokeStyle = '#2e2a24';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(barPx, 0); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(0,8); ctx.moveTo(barPx,-8); ctx.lineTo(barPx,8); ctx.stroke();
+      ctx.font = '800 13px system-ui'; ctx.fillStyle = '#2e2a24'; ctx.fillText('50 m', barPx + 10, 5);
+      ctx.restore();
+    }
+
+    function drawTreeIcon(ctx, x, y, r) {
+      ctx.beginPath();
+      ctx.moveTo(x, y-r);
+      ctx.lineTo(x+r*.85, y+r*.75);
+      ctx.lineTo(x-r*.85, y+r*.75);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawPolyline(ctx, pts, width, fill, stroke) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = width;
+      ctx.strokeStyle = fill;
+      ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.stroke();
+      if (stroke) {
+        ctx.lineWidth = Math.max(1.4, width * 0.16);
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function labelOnMap(ctx, text, x, y) {
+      if (!text) return;
+      ctx.save();
+      ctx.font = '800 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const w = ctx.measureText(text).width + 10;
+      ctx.fillStyle = 'rgba(244,236,213,.78)';
+      roundRectPath(ctx, x - w/2, y - 8, w, 16, 7);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(46,42,36,.82)';
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function labelBubble(ctx, text, x, y, color) {
+      ctx.save();
+      ctx.font = '900 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const w = ctx.measureText(text).width + 14;
+      ctx.fillStyle = color;
+      roundRectPath(ctx, x - w/2, y - 10, w, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = '#fff4e0';
+      ctx.fillText(text, x, y + 1);
+      ctx.restore();
+    }
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function forEachSegment(points, fn) {
+      for (let i = 0; i < points.length - 1; i++) fn(points[i], points[i+1], i);
+    }
+
+    function seedFromText(text) {
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+  })();
+  </script>
+</body>
+</html>
